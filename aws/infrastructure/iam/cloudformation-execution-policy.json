@@ -1,0 +1,123 @@
+{
+    "Version": "2012-10-17",
+    "Statement": [
+        {
+            "Sid": "ManageWebinarPlatformDynamoDBTables",
+            "Effect": "Allow",
+            "Action": [
+                "dynamodb:CreateTable",
+                "dynamodb:DescribeTable",
+                "dynamodb:UpdateTable",
+                "dynamodb:DeleteTable",
+                "dynamodb:DescribeContinuousBackups",
+                "dynamodb:UpdateContinuousBackups",
+                "dynamodb:DescribeTimeToLive",
+                "dynamodb:ListTagsOfResource",
+                "dynamodb:TagResource",
+                "dynamodb:UntagResource"
+            ],
+            "Resource": [
+                "arn:aws:dynamodb:us-east-1:<AWS_ACCOUNT_ID>:table/webinar-platform-dev-webinars",
+                "arn:aws:dynamodb:us-east-1:<AWS_ACCOUNT_ID>:table/webinar-platform-dev-registrations",
+                "arn:aws:dynamodb:us-east-1:<AWS_ACCOUNT_ID>:table/webinar-platform-dev-notification-jobs",
+                "arn:aws:dynamodb:us-east-1:<AWS_ACCOUNT_ID>:table/webinar-platform-dev-audit-events"
+            ]
+        },
+        {
+            "Sid": "ManageHealthLambdaFunction",
+            "Effect": "Allow",
+            "Action": [
+                "lambda:CreateFunction",
+                "lambda:GetFunction",
+                "lambda:GetFunctionConfiguration",
+                "lambda:UpdateFunctionCode",
+                "lambda:UpdateFunctionConfiguration",
+                "lambda:DeleteFunction",
+                "lambda:AddPermission",
+                "lambda:RemovePermission",
+                "lambda:GetPolicy",
+                "lambda:ListTags",
+                "lambda:TagResource",
+                "lambda:UntagResource"
+            ],
+            "Resource": "arn:aws:lambda:us-east-1:<AWS_ACCOUNT_ID>:function:webinar-platform-dev-health"
+        },
+        {
+            "Sid": "ManageRegionalRestApiResources",
+            "Effect": "Allow",
+            "Action": [
+                "apigateway:GET",
+                "apigateway:POST",
+                "apigateway:PUT",
+                "apigateway:PATCH",
+                "apigateway:DELETE"
+            ],
+            "Resource": [
+                "arn:aws:apigateway:us-east-1::/restapis",
+                "arn:aws:apigateway:us-east-1::/restapis/*",
+                "arn:aws:apigateway:us-east-1::/tags/*"
+            ]
+        },
+        {
+            "Sid": "DescribeCloudWatchLogGroups",
+            "Effect": "Allow",
+            "Action": "logs:DescribeLogGroups",
+            "Resource": "*"
+        },
+        {
+            "Sid": "ManageHealthFunctionLogGroup",
+            "Effect": "Allow",
+            "Action": [
+                "logs:CreateLogGroup",
+                "logs:DeleteLogGroup",
+                "logs:PutRetentionPolicy",
+                "logs:DeleteRetentionPolicy",
+                "logs:ListTagsLogGroup",
+                "logs:TagLogGroup",
+                "logs:UntagLogGroup",
+                "logs:ListTagsForResource",
+                "logs:TagResource",
+                "logs:UntagResource"
+            ],
+            "Resource": [
+                "arn:aws:logs:us-east-1:<AWS_ACCOUNT_ID>:log-group:/aws/lambda/webinar-platform-dev-health",
+                "arn:aws:logs:us-east-1:<AWS_ACCOUNT_ID>:log-group:/aws/lambda/webinar-platform-dev-health:*"
+            ]
+        },
+        {
+            "Sid": "InspectDeploymentArtifactBucket",
+            "Effect": "Allow",
+            "Action": [
+                "s3:GetBucketLocation",
+                "s3:ListBucket"
+            ],
+            "Resource": "arn:aws:s3:::webinar-platform-dev-artifacts-<AWS_ACCOUNT_ID>"
+        },
+        {
+            "Sid": "ReadDeploymentArtifacts",
+            "Effect": "Allow",
+            "Action": [
+                "s3:GetObject",
+                "s3:GetObjectVersion"
+            ],
+            "Resource": "arn:aws:s3:::webinar-platform-dev-artifacts-<AWS_ACCOUNT_ID>/*"
+        },
+        {
+            "Sid": "PassHealthExecutionRoleToLambda",
+            "Effect": "Allow",
+            "Action": "iam:PassRole",
+            "Resource": "arn:aws:iam::<AWS_ACCOUNT_ID>:role/webinar-platform-dev-health-role",
+            "Condition": {
+                "StringEquals": {
+                    "iam:PassedToService": "lambda.amazonaws.com"
+                }
+            }
+        },
+        {
+            "Sid": "AllowServerlessTransform",
+            "Effect": "Allow",
+            "Action": "cloudformation:CreateChangeSet",
+            "Resource": "arn:aws:cloudformation:us-east-1:aws:transform/Serverless-2016-10-31"
+        }
+    ]
+}
