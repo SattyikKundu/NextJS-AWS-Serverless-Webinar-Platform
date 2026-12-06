@@ -1,0 +1,20 @@
+{
+  "name": "webinar-platform-aws",
+  "version": "0.1.0",
+  "description": "AWS serverless backend for the Webinar Platform",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1181.0",
+    "@aws-sdk/lib-dynamodb": "^3.1181.0"
+  }
+}

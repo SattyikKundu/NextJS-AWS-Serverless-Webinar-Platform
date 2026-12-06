@@ -1,38 +1,604 @@
 
-# Identify this file as an AWS Serverless Application Model template.
+# Specify supported AWS CloudFormation template format.
 AWSTemplateFormatVersion: "2010-09-09"
 
-# Enable AWS SAM resources and shorthand definitions.
+# Enable AWS Serverless Application Model transformation.
 Transform: AWS::Serverless-2016-10-31
 
-# Describe the purpose of this infrastructure template.
+# Describe infrastructure managed by this template.
 Description: >
-  AWS serverless infrastructure for the Webinar Platform.
-  Initial scaffolding only; application resources will be added in later branches.
+  AWS serverless infrastructure for the Webinar Platform,
+  including environment-specific application data resources.
 
-# Define deployment parameters that can vary between environments.
+# Define configurable deployment parameters.
 Parameters:
 
-  # Identify the environment targeted by a deployment.
+  # Identify environment receiving this deployment.
   EnvironmentName:
 
-    # Accept the environment name as a string.
+    # Accept environment name as a string.
     Type: String
 
-    # Default to the development environment.
+    # Use development environment by default.
     Default: dev
 
-    # Restrict deployments to supported environment names.
+    # Restrict deployments to recognized environment names.
     AllowedValues:
       - dev
       - staging
       - prod
 
-    # Explain the purpose of the parameter.
+    # Explain purpose of deployment parameter.
     Description: Deployment environment name.
 
-# Declare resources managed by this CloudFormation stack.
-Resources: {}
+# Define AWS infrastructure resources.
+Resources:
+  # Define a dedicated CloudWatch log group for health Lambda function.
+  HealthFunctionLogGroup:
 
-# Declare outputs that other systems can reference.
-Outputs: {}
+    # Provision a native CloudFormation CloudWatch Logs resource.
+    Type: AWS::Logs::LogGroup
+
+    # Configure log group's name, retention period and resource tags.
+    Properties:
+
+      # Match log group name expected by Lambda execution policy.
+      LogGroupName: !Sub "/aws/lambda/webinar-platform-${EnvironmentName}-health"
+
+      # Automatically expire execution logs after seven days.
+      RetentionInDays: 7
+
+      # Apply consistent project identification and management tags.
+      Tags:
+
+        # Identify application associated with this resource.
+        - Key: Project
+          Value: WebinarPlatform
+
+        # Identify deployment environment.
+        - Key: Environment
+          Value: !Ref EnvironmentName
+
+        # Identify AWS SAM as infrastructure management mechanism.
+        - Key: ManagedBy
+          Value: AWS-SAM
+
+        # Identify resource's functional responsibility.
+        - Key: Component
+          Value: HealthCheck
+
+  # Define primary REST API for Webinar Platform.
+  WebinarApi:
+
+    # Use AWS SAM abstraction for API Gateway REST APIs.
+    Type: AWS::Serverless::Api
+
+    # Configure API's identity, deployment stage and operating limits.
+    Properties:
+
+      # Assign an environment-specific API name.
+      Name: !Sub "webinar-platform-${EnvironmentName}-api"
+
+      # Create a deployment stage corresponding to environment.
+      StageName: !Ref EnvironmentName
+
+      # Prevent SAM from creating an unintended default API stage.
+      OpenApiVersion: "3.0.1"
+
+      # Provision a regional API Gateway endpoint.
+      EndpointConfiguration:
+        Type: REGIONAL
+
+      # Disable AWS X-Ray tracing during initial foundation phase.
+      TracingEnabled: false
+
+      # Disable API Gateway response caching to avoid unnecessary costs.
+      CacheClusterEnabled: false
+
+      # Apply baseline operating settings to all API methods.
+      MethodSettings:
+
+        # Match every resource path within API.
+        - ResourcePath: "/*"
+
+          # Apply these settings to every HTTP method.
+          HttpMethod: "*"
+
+          # Limit sustained request rate during development.
+          ThrottlingRateLimit: 2
+
+          # Allow short bursts above sustained request rate.
+          ThrottlingBurstLimit: 5
+
+          # Disable additional detailed API Gateway metrics for now.
+          MetricsEnabled: false
+
+          # Disable API Gateway execution logging at this checkpoint.
+          LoggingLevel: "OFF"
+
+          # Prevent request and response payload tracing.
+          DataTraceEnabled: false
+
+          # Disable method-level response caching.
+          CachingEnabled: false
+
+      # Apply consistent application resource tags.
+      Tags:
+
+        # Identify application.
+        Project: WebinarPlatform
+
+        # Identify deployment environment.
+        Environment: !Ref EnvironmentName
+
+        # Identify infrastructure management mechanism.
+        ManagedBy: AWS-SAM
+
+        # Identify resource's functional responsibility.
+        Component: PublicApi
+
+  # Define permanent Lambda function for API health endpoint.
+  HealthFunction:
+
+    # Use AWS SAM abstraction for Lambda functions.
+    Type: AWS::Serverless::Function
+
+    # Ensure dedicated log group exists before creating function.
+    DependsOn: HealthFunctionLogGroup
+
+    # Configure Lambda function's runtime and API integration.
+    Properties:
+
+      # Assign an environment-specific Lambda function name.
+      FunctionName: !Sub "webinar-platform-${EnvironmentName}-health"
+
+      # Describe function's limited application responsibility.
+      Description: Returns the Webinar Platform API health status.
+
+      # Locate function's source directory relative to this template.
+      CodeUri: functions/health/
+
+      # Identify exported handler inside index.mjs.
+      Handler: index.handler
+
+      # Use Node.js 24 runtime to align with local development.
+      Runtime: nodejs24.x
+
+      # Use standard x86-64 Lambda execution architecture.
+      Architectures:
+        - x86_64
+
+      # Allocate minimum standard Lambda memory configuration.
+      MemorySize: 128
+
+      # Limit each invocation to three seconds.
+      Timeout: 3
+
+      # Reference externally provisioned least-privilege execution role.
+      Role: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/webinar-platform-${EnvironmentName}-health-role"
+
+      # Supply environment-specific configuration to function.
+      Environment:
+
+        # Define environment variables available to handler.
+        Variables:
+
+          # Allow handler to identify its deployment environment.
+          ENVIRONMENT_NAME: !Ref EnvironmentName
+
+      # Define events that can invoke this Lambda function.
+      Events:
+
+        # Identify public API health-check event.
+        HealthEndpoint:
+
+          # Configure an API Gateway REST API event source.
+          Type: Api
+
+          # Configure route and HTTP method.
+          Properties:
+
+            # Associate function with our explicitly defined REST API.
+            RestApiId: !Ref WebinarApi
+
+            # Expose health-check endpoint at this resource path.
+            Path: /health
+
+            # Accept HTTP GET requests.
+            Method: GET
+
+      # Apply consistent application resource tags.
+      Tags:
+
+        # Identify application.
+        Project: WebinarPlatform
+
+        # Identify deployment environment.
+        Environment: !Ref EnvironmentName
+
+        # Identify infrastructure management mechanism.
+        ManagedBy: AWS-SAM
+
+        # Identify resource's functional responsibility.
+        Component: HealthCheck
+
+  # ==========================================================
+  # WEBINARS TABLE
+  # ==========================================================
+
+  # Store authoritative webinar records.
+  WebinarsTable:
+
+    # Create an Amazon DynamoDB table.
+    Type: AWS::DynamoDB::Table
+
+    # Preserve table if stack is deleted.
+    DeletionPolicy: Retain
+
+    # Preserve existing table if replacement is required.
+    UpdateReplacePolicy: Retain
+
+    # Configure DynamoDB table.
+    Properties:
+
+      # Generate an environment-specific physical table name.
+      TableName: !Sub webinar-platform-${EnvironmentName}-webinars
+
+      # Use request-based billing instead of provisioned capacity.
+      BillingMode: PAY_PER_REQUEST
+
+      # Use standard DynamoDB storage class.
+      TableClass: STANDARD
+
+      # Define attributes participating in primary key.
+      AttributeDefinitions:
+
+        # Define unique webinar identifier as a string.
+        - AttributeName: webinarId
+          AttributeType: S
+
+      # Configure the table's primary key.
+      KeySchema:
+
+        # Use webinar identifier as partition key.
+        - AttributeName: webinarId
+          KeyType: HASH
+
+      # Enable continuous point-in-time recovery.
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+
+      # Prevent accidental deletion of table.
+      DeletionProtectionEnabled: true
+
+      # Apply project identification and management tags.
+      Tags:
+
+        # Identify owning application.
+        - Key: Project
+          Value: WebinarPlatform
+
+        # Identify deployment environment.
+        - Key: Environment
+          Value: !Ref EnvironmentName
+
+        # Identify infrastructure management mechanism.
+        - Key: ManagedBy
+          Value: AWS-SAM
+
+        # Identify table's application responsibility.
+        - Key: Component
+          Value: WebinarData
+
+  # ==========================================================
+  # REGISTRATIONS TABLE
+  # ==========================================================
+
+  # Store authoritative attendee registration records.
+  RegistrationsTable:
+
+    # Create an Amazon DynamoDB table.
+    Type: AWS::DynamoDB::Table
+
+    # Preserve registration data during stack deletion.
+    DeletionPolicy: Retain
+
+    # Preserve registration data during table replacement.
+    UpdateReplacePolicy: Retain
+
+    # Configure registration table.
+    Properties:
+
+      # Generate environment-specific table name.
+      TableName: !Sub webinar-platform-${EnvironmentName}-registrations
+
+      # Use on-demand request-based billing.
+      BillingMode: PAY_PER_REQUEST
+
+      # Use standard DynamoDB storage class.
+      TableClass: STANDARD
+
+      # Define composite primary-key attributes.
+      AttributeDefinitions:
+
+        # Define webinar identifier as a string.
+        - AttributeName: webinarId
+          AttributeType: S
+
+        # Define protected attendee email digest as a string.
+        - AttributeName: emailDigest
+          AttributeType: S
+
+      # Configure composite primary key.
+      KeySchema:
+
+        # Group registrations by webinar identifier.
+        - AttributeName: webinarId
+          KeyType: HASH
+
+        # Distinguish attendees within same webinar.
+        - AttributeName: emailDigest
+          KeyType: RANGE
+
+      # Enable continuous point-in-time recovery.
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+
+      # Protect table against accidental deletion.
+      DeletionProtectionEnabled: true
+
+      # Apply resource identification tags.
+      Tags:
+
+        # Identify owning application.
+        - Key: Project
+          Value: WebinarPlatform
+
+        # Identify deployment environment.
+        - Key: Environment
+          Value: !Ref EnvironmentName
+
+        # Identify infrastructure management mechanism.
+        - Key: ManagedBy
+          Value: AWS-SAM
+
+        # Identify registration data component.
+        - Key: Component
+          Value: RegistrationData
+
+  # ==========================================================
+  # NOTIFICATION JOBS TABLE
+  # ==========================================================
+
+  # Store durable notification intents and processing state.
+  NotificationJobsTable:
+
+    # Create an Amazon DynamoDB table.
+    Type: AWS::DynamoDB::Table
+
+    # Preserve notification state during stack deletion.
+    DeletionPolicy: Retain
+
+    # Preserve notification state during table replacement.
+    UpdateReplacePolicy: Retain
+
+    # Configure notification jobs table.
+    Properties:
+
+      # Generate environment-specific table name.
+      TableName: !Sub webinar-platform-${EnvironmentName}-notification-jobs
+
+      # Use on-demand request-based billing.
+      BillingMode: PAY_PER_REQUEST
+
+      # Use standard DynamoDB storage class.
+      TableClass: STANDARD
+
+      # Define primary-key attribute.
+      AttributeDefinitions:
+
+        # Define deterministic notification job identifier.
+        - AttributeName: jobKey
+          AttributeType: S
+
+      # Configure primary key.
+      KeySchema:
+
+        # Identify each logical notification job.
+        - AttributeName: jobKey
+          KeyType: HASH
+
+      # Enable continuous point-in-time recovery.
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+
+      # Protect table against accidental deletion.
+      DeletionProtectionEnabled: true
+
+      # Apply resource identification tags.
+      Tags:
+
+        # Identify owning application.
+        - Key: Project
+          Value: WebinarPlatform
+
+        # Identify deployment environment.
+        - Key: Environment
+          Value: !Ref EnvironmentName
+
+        # Identify infrastructure management mechanism.
+        - Key: ManagedBy
+          Value: AWS-SAM
+
+        # Identify notification data component.
+        - Key: Component
+          Value: NotificationData
+
+  # ==========================================================
+  # AUDIT EVENTS TABLE
+  # ==========================================================
+
+  # Store application audit events and operational history.
+  AuditEventsTable:
+
+    # Create an Amazon DynamoDB table.
+    Type: AWS::DynamoDB::Table
+
+    # Preserve audit records during stack deletion.
+    DeletionPolicy: Retain
+
+    # Preserve audit records during table replacement.
+    UpdateReplacePolicy: Retain
+
+    # Configure audit events table.
+    Properties:
+
+      # Generate environment-specific table name.
+      TableName: !Sub webinar-platform-${EnvironmentName}-audit-events
+
+      # Use on-demand request-based billing.
+      BillingMode: PAY_PER_REQUEST
+
+      # Use standard DynamoDB storage class.
+      TableClass: STANDARD
+
+      # Define composite primary-key attributes.
+      AttributeDefinitions:
+
+        # Identify resource associated with an audit event.
+        - AttributeName: resourceId
+          AttributeType: S
+
+        # Identify an individual sortable audit event.
+        - AttributeName: eventKey
+          AttributeType: S
+
+      # Configure composite primary key.
+      KeySchema:
+
+        # Group audit events by application resource.
+        - AttributeName: resourceId
+          KeyType: HASH
+
+        # Support chronological resource-specific audit queries.
+        - AttributeName: eventKey
+          KeyType: RANGE
+
+      # Enable continuous point-in-time recovery.
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
+
+      # Protect table against accidental deletion.
+      DeletionProtectionEnabled: true
+
+      # Apply resource identification tags.
+      Tags:
+
+        # Identify owning application.
+        - Key: Project
+          Value: WebinarPlatform
+
+        # Identify deployment environment.
+        - Key: Environment
+          Value: !Ref EnvironmentName
+
+        # Identify infrastructure management mechanism.
+        - Key: ManagedBy
+          Value: AWS-SAM
+
+        # Identify audit data component.
+        - Key: Component
+          Value: AuditData
+
+# Expose useful infrastructure identifiers after deployment.
+Outputs:
+
+  # Expose selected deployment environment.
+  DeploymentEnvironment:
+
+    # Describe output value.
+    Description: Webinar Platform deployment environment.
+
+    # Return selected environment parameter.
+    Value: !Ref EnvironmentName
+
+  # Expose physical webinars table name.
+  WebinarsTableName:
+
+    # Describe output value.
+    Description: DynamoDB table containing webinar records.
+
+    # Return physical table name.
+    Value: !Ref WebinarsTable
+
+  # Expose physical registrations table name.
+  RegistrationsTableName:
+
+    # Describe output value.
+    Description: DynamoDB table containing registration records.
+
+    # Return physical table name.
+    Value: !Ref RegistrationsTable
+
+  # Expose physical notification jobs table name.
+  NotificationJobsTableName:
+
+    # Describe output value.
+    Description: DynamoDB table containing notification jobs.
+
+    # Return physical table name.
+    Value: !Ref NotificationJobsTable
+
+  # Expose physical audit events table name.
+  AuditEventsTableName:
+
+    # Describe output value.
+    Description: DynamoDB table containing audit events.
+
+    # Return physical table name.
+    Value: !Ref AuditEventsTable
+
+  # Expose identifier of provisioned REST API.
+  WebinarApiId:
+
+    # Describe value returned by this output.
+    Description: Identifier of the Webinar Platform REST API.
+
+    # Return API Gateway REST API identifier.
+    Value: !Ref WebinarApi
+
+  # Expose environment-specific API base URL.
+  WebinarApiBaseUrl:
+
+    # Describe base URL used by application clients.
+    Description: Base URL of the Webinar Platform REST API.
+
+    # Construct the URL using the API identifier, region and stage.
+    Value: !Sub "https://${WebinarApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/${EnvironmentName}"
+
+  # Expose complete public health-check endpoint URL.
+  HealthEndpointUrl:
+
+    # Describe the URL used for infrastructure smoke testing.
+    Description: Public health-check endpoint for the Webinar Platform API.
+
+    # Construct the full URL including the health resource path.
+    Value: !Sub "https://${WebinarApi}.execute-api.${AWS::Region}.${AWS::URLSuffix}/${EnvironmentName}/health"
+
+  # Expose the deployed health Lambda function name.
+  HealthFunctionName:
+
+    # Describe Lambda function identified by this output.
+    Description: Name of the Webinar Platform health Lambda function.
+
+    # Return physical Lambda function name.
+    Value: !Ref HealthFunction
+
+  # Expose the dedicated CloudWatch log group name.
+  HealthFunctionLogGroupName:
+
+    # Describe log group used for health function execution logs.
+    Description: CloudWatch log group for the health Lambda function.
+
+    # Return physical CloudWatch log group name.
+    Value: !Ref HealthFunctionLogGroup

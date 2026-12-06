@@ -8,24 +8,31 @@ The platform provides a public-facing WordPress website for webinar discovery an
 
 The project is being developed incrementally, with infrastructure, application functionality, security, automated verification, and deployment workflows introduced through controlled implementation stages.
 
+The development AWS infrastructure foundation has been deployed successfully using AWS SAM and CloudFormation. Application-specific webinar workflows will be introduced in subsequent implementation stages.
+
 ## Technology Stack
 
-| Layer | Technology | Responsibility |
-|---|---|---|
-| Public website | WordPress, Elementor | Webinar catalog and public registration interface |
-| Organizer application | Next.js, React, TypeScript, Tailwind CSS | Authenticated webinar management interface |
-| Frontend hosting | Vercel | Next.js application hosting |
-| WordPress hosting | AccuWeb Hosting | Public website hosting |
-| Backend | AWS Lambda, API Gateway | Application APIs and server-side processing |
-| Data storage | Amazon DynamoDB | Webinar and registration records |
-| Authentication | Amazon Cognito | Organizer authentication |
-| Asynchronous processing | Amazon EventBridge, Amazon SQS | Application events and background processing |
-| Email | Amazon SES | Registration confirmations and notifications |
-| File storage | Amazon S3 | Protected application exports |
-| Infrastructure | AWS SAM, CloudFormation | Infrastructure as code |
-| Automation | GitHub Actions | Continuous integration and deployment workflows |
+| Layer | Technology | Responsibility | Implementation status |
+|---|---|---|---|
+| Public website | WordPress, Elementor | Webinar catalog and public registration interface | Plugin scaffolding established |
+| Organizer application | Next.js, React, TypeScript, Tailwind CSS | Authenticated webinar management interface | Application scaffolding established |
+| Frontend hosting | Vercel | Next.js application hosting | Planned |
+| WordPress hosting | AccuWeb Hosting | Public website hosting | Planned integration |
+| Backend | AWS Lambda, API Gateway | Application APIs and server-side processing | Initial infrastructure deployed |
+| Data storage | Amazon DynamoDB | Webinar, registration, notification, and audit records | Initial tables deployed |
+| Authentication | Amazon Cognito | Organizer authentication | Planned |
+| Event processing | Amazon EventBridge | Application event distribution | Planned |
+| Background processing | Amazon SQS | Asynchronous processing and failure handling | Planned |
+| Scheduling | Amazon EventBridge Scheduler | Scheduled webinar reminders | Planned |
+| Email | Amazon SES | Registration confirmations and notifications | Planned |
+| File storage | Amazon S3 | Deployment artifacts and protected application exports | Deployment artifact storage established |
+| Security | AWS IAM, AWS STS | Infrastructure and runtime authorization | Initial configuration established |
+| Observability | Amazon CloudWatch | Operational logging and monitoring | Initial logging established |
+| Cost management | AWS Budgets | AWS cost monitoring and notifications | Initial budget configured |
+| Infrastructure | AWS SAM, CloudFormation | Infrastructure as code | Development foundation deployed |
+| Automation | GitHub Actions | Continuous integration and deployment workflows | Planned |
 
-AWS services listed above describe the planned architecture; they are not all implemented or deployed yet.
+Implementation status reflects the current development foundation rather than the complete planned application architecture.
 
 ## Repository Structure
 
@@ -34,20 +41,52 @@ AWS services listed above describe the planned architecture; they are not all im
 wordpress/     WordPress and Elementor integration
 nextjs/        Next.js organizer application
 aws/           AWS infrastructure and backend functions
-docs/          Engineering diagrams and traceability artifacts
+docs/          Engineering and infrastructure documentation
 scripts/       Development and operational utilities
 samples/       Sample API payloads and demonstration data
 ```
+
+### AWS Backend Structure
+
+```text
+aws/
+├── events/
+├── functions/
+│   └── health/
+│       ├── index.mjs
+│       └── index.test.mjs
+├── infrastructure/
+│   └── iam/
+├── shared/
+│   ├── clients/
+│   │   └── dynamodb.mjs
+│   └── repositories/
+│       └── webinar-repository.mjs
+├── tests/
+│   └── webinar-repository.test.mjs
+├── package.json
+├── package-lock.json
+└── template.yaml
+```
+
+The AWS SAM template defines the application infrastructure.
+
+The shared backend modules provide reusable AWS SDK client configuration and initial repository-level data access.
+
+The IAM directory contains sanitized policy and trust relationship templates for manually provisioned bootstrap resources.
 
 ## Local Development
 
 ### Prerequisites
 
-- Node.js and npm
+- Node.js 24.x and npm
 - Git
-- AWS SAM CLI for infrastructure development and validation
-- AWS CLI and an appropriately configured AWS account for later AWS deployment
+- AWS CLI v2
+- AWS SAM CLI
+- An appropriately configured AWS account and authorized non-root development identity for AWS deployment
 - WordPress and PHP environment for testing the WordPress integration
+
+Docker is not required for the current native AWS SAM build and deployment workflow.
 
 ### Next.js Setup
 
@@ -61,17 +100,62 @@ npm run dev
 
 Open `http://localhost:3000` to view the application.
 
-### Validation
+### AWS Backend Setup
+
+From the repository root:
 
 ```powershell
-cd nextjs
-npm run lint
-npm run build
+npm --prefix aws ci
 ```
 
-These commands validate the Next.js application. Additional automated tests and infrastructure validation will be introduced during implementation.
+The AWS backend workspace includes the AWS SDK for JavaScript, reusable DynamoDB client configuration, repository modules, and automated tests.
+
+AWS credentials must be supplied through an appropriately configured AWS credential provider rather than hardcoded into application source files.
+
+### Validation
+
+#### Next.js Application
+
+From the repository root:
+
+```powershell
+npm --prefix nextjs run lint
+npm --prefix nextjs run build
+```
+
+#### AWS Backend Unit Tests
+
+```powershell
+npm --prefix aws test
+```
+
+The initial backend test suite covers:
+
+- Health endpoint response behavior.
+- HTTP response headers.
+- Environment configuration.
+- Timestamp generation.
+- DynamoDB repository command construction.
+- Missing webinar records.
+- Invalid repository inputs.
+- Missing table configuration.
+- Repository error propagation.
+
+#### AWS Infrastructure Validation
+
+```powershell
+sam validate `
+    --lint `
+    --template-file aws/template.yaml `
+    --region us-east-1 `
+    --profile webinar-dev
+```
+
+The complete AWS bootstrap, build, deployment, and verification procedures are documented in the AWS Deployment Guide.
 
 ## Environment Configuration
+
+### Next.js Environment
 
 The Next.js environment template is located at:
 
@@ -81,13 +165,190 @@ Copy it to `nextjs/.env.local` when local configuration is required. Populate th
 
 Never commit credentials, access keys, API secrets, or real user data.
 
+### AWS Development Environment
+
+| Property | Configuration |
+|---|---|
+| Environment | dev |
+| AWS region | us-east-1 |
+| AWS CLI profile | webinar-dev |
+| CloudFormation stack | webinar-platform-dev |
+| Infrastructure template | aws/template.yaml |
+| Lambda runtime | Node.js 24.x |
+
+The development environment uses a named AWS CLI profile associated with an authorized non-root identity.
+
+Account-specific identifiers are resolved during deployment or represented using placeholders in reusable infrastructure documentation.
+
+Staging and production environments have not yet been provisioned.
+
+## AWS Infrastructure Foundation
+
+### Infrastructure Architecture
+
+```mermaid
+flowchart TD
+    Developer["Developer / AWS CLI / SAM"]
+    Artifacts["Amazon S3 Deployment Artifacts"]
+    CF["AWS CloudFormation"]
+
+    Developer --> Artifacts
+    Developer --> CF
+    Artifacts --> CF
+
+    subgraph AWS["Development AWS Infrastructure"]
+        API["Amazon API Gateway"]
+        Lambda["AWS Lambda Health Function"]
+        Logs["Amazon CloudWatch Logs"]
+        DB["Amazon DynamoDB - Four Application Tables"]
+
+        API --> Lambda
+        Lambda --> Logs
+    end
+
+    CF --> API
+    CF --> Lambda
+    CF --> Logs
+    CF --> DB
+
+    Client["Public HTTPS Client"] --> API
+```
+
+The health function provides a lightweight public liveness endpoint and intentionally does not access the application databases.
+
+### Deployed Application Resources
+
+| AWS service | Resource | Responsibility |
+|---|---|---|
+| API Gateway | webinar-platform-dev-api | Regional REST API |
+| Lambda | webinar-platform-dev-health | Public health endpoint |
+| DynamoDB | webinar-platform-dev-webinars | Webinar records |
+| DynamoDB | webinar-platform-dev-registrations | Attendee registration records |
+| DynamoDB | webinar-platform-dev-notification-jobs | Notification processing state |
+| DynamoDB | webinar-platform-dev-audit-events | Application audit events |
+| CloudWatch Logs | /aws/lambda/webinar-platform-dev-health | Health function execution logs |
+
+The initial application stack contains ten CloudFormation-managed resources, including generated API Gateway deployment and stage resources and Lambda invocation permissions.
+
+Separate bootstrap resources provide deployment artifact storage, developer authorization, infrastructure execution authorization, and Lambda runtime authorization.
+
+### Data Protection and Operational Controls
+
+The development infrastructure includes:
+
+- DynamoDB on-demand billing.
+- DynamoDB point-in-time recovery.
+- DynamoDB deletion protection.
+- CloudFormation table retention policies.
+- Dedicated Lambda execution permissions.
+- Separate CloudFormation execution permissions.
+- Private deployment artifact storage.
+- S3 encryption, versioning, and lifecycle management.
+- API Gateway throttling.
+- Seven-day CloudWatch log retention.
+- Account-level AWS budget monitoring.
+
+The current development authorization configuration includes broad developer permissions and regional API Gateway provisioning permissions.
+
+Further security hardening and automated deployment authorization will be introduced during subsequent implementation stages.
+
+### Health Endpoint
+
+The deployed health endpoint follows this URL structure:
+
+`https://<API_ID>.execute-api.us-east-1.amazonaws.com/dev/health`
+
+Example successful response:
+
+```json
+{
+    "service": "webinar-platform-api",
+    "status": "healthy",
+    "environment": "dev",
+    "timestamp": "2026-12-06T00:00:00.000Z"
+}
+```
+
+The timestamp is illustrative.
+
+The endpoint returns HTTP 200, JSON content, and a no-store cache-control directive.
+
+The endpoint confirms API and Lambda liveness rather than complete application readiness.
+
+The actual deployed endpoint can be retrieved from the CloudFormation stack outputs.
+
+## Infrastructure Documentation
+
+| Document | Description |
+|---|---|
+| [AWS Infrastructure Foundation](docs/infrastructure/aws-foundation.md) | Architecture, infrastructure ownership, data resources, security boundaries, and operational controls |
+| [AWS Development Deployment Guide](docs/infrastructure/aws-deployment-guide.md) | Bootstrap configuration, SAM deployment, verification, and troubleshooting procedures |
+| [AWS Foundation Verification Record](docs/infrastructure/aws-foundation-verification.md) | Recorded test results, deployment evidence, configuration verification, and temporary resource cleanup |
+| [IAM Policy Templates](aws/infrastructure/iam/) | Sanitized permission policies and service trust relationships |
+
+The IAM templates contain account-specific placeholders that must be replaced before submission to AWS IAM.
+
 ## Current Implementation Status
 
-**Phase: Project scaffolding**
+**Phase: AWS development infrastructure foundation**
 
-The initial work establishes the repository layout, Next.js application, WordPress plugin entry point, and AWS SAM template.
+### Completed
 
-Business workflows, AWS infrastructure deployment, authentication, and production integrations are not yet implemented.
+- Repository structure and development scaffolding.
+- Initial Next.js application.
+- WordPress plugin entry point.
+- AWS backend package configuration.
+- Reusable DynamoDB SDK client configuration.
+- Initial webinar read repository.
+- Health-check Lambda function.
+- Automated health function and repository tests.
+- Non-root AWS developer configuration.
+- Separate CloudFormation and Lambda execution roles.
+- Private S3 deployment artifact storage.
+- AWS SAM infrastructure definition.
+- Successful development CloudFormation deployment.
+- Regional API Gateway REST API.
+- Four permanent DynamoDB application tables.
+- CloudWatch operational logging.
+- Infrastructure configuration verification.
+- Temporary AWS learning resource cleanup.
+- Infrastructure architecture and deployment documentation.
+
+### Recorded Verification Results
+
+| Verification activity | Result |
+|---|---|
+| AWS backend unit tests | 14 passed, 0 failed |
+| Initial live DynamoDB repository read | Passed |
+| SAM template validation | Passed |
+| SAM application build | Passed |
+| CloudFormation deployment | CREATE_COMPLETE |
+| CloudFormation resources created | 10 of 10 |
+| Permanent API health check | HTTP 200 |
+| DynamoDB application tables | 4 of 4 active |
+| CloudWatch log delivery | Verified |
+| IAM policy template export | 5 of 5 validated |
+| Temporary learning resource cleanup | 5 of 5 removed |
+| Post-cleanup API health check | HTTP 200 |
+
+These results describe the implemented infrastructure foundation and do not constitute acceptance of the complete webinar application.
+
+### Upcoming Implementation
+
+- Automated CI/CD workflows and deployment environment configuration.
+- Organizer authentication and authorization.
+- Webinar creation and management workflows.
+- Public webinar catalog and registration APIs.
+- WordPress and Elementor application integration.
+- Registration cancellation and capacity enforcement.
+- Event-driven notification processing.
+- Scheduled reminders and email delivery.
+- Meeting provider integration.
+- Organizer registration management.
+- Attendance and follow-up workflows.
+- Protected application resources and exports.
+- Application-level security, concurrency, and performance verification.
+- Production deployment and operational hardening.
 
 ## Development Principles
 
