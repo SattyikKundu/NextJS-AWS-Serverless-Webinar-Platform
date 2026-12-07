@@ -32,12 +32,12 @@ jobs:
     steps:
       # Retrieve the exact revision associated with this workflow run.
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           persist-credentials: false
       # Match the Node.js major version used by local development.
       - name: Configure Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: '24'
           cache: npm
@@ -80,7 +80,7 @@ jobs:
         run: npm test
       # Match the SAM CLI version used for the development foundation.
       - name: Configure SAM CLI
-        uses: aws-actions/setup-sam@v2
+        uses: aws-actions/setup-sam@v3
         with:
           version: '1.174.0'
       # Lint the infrastructure template without a local AWS profile.
