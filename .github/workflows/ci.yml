@@ -1,0 +1,91 @@
+# Validate application and infrastructure changes without deploying AWS resources.
+name: Continuous Integration
+
+# Run on feature branch pushes and pull requests targeting main.
+on:
+  push:
+    branches:
+      - main
+      - 'feature/**'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+# CI needs only read access to the repository; no AWS or OIDC permissions.
+permissions:
+  contents: read
+
+# Cancel obsolete runs for the same event and branch or pull request.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  nextjs:
+    name: Next.js quality checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: nextjs
+    steps:
+      # Retrieve the exact revision associated with this workflow run.
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # Match the Node.js major version used by local development.
+      - name: Configure Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: nextjs/package-lock.json
+      # Install the exact dependency tree recorded in the lockfile.
+      - name: Install frontend dependencies
+        run: npm ci
+      - name: Lint frontend
+        run: npm run lint
+      # Generate route types before checking the existing TypeScript configuration.
+      - name: Generate Next.js types
+        run: npx --no-install next typegen
+      - name: Check TypeScript
+        run: npx --no-install tsc --noEmit
+      # Compile the production application without deploying it.
+      - name: Build frontend
+        run: npm run build
+
+  aws:
+    name: AWS backend and SAM checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Configure Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: aws/package-lock.json
+      - name: Install backend dependencies
+        working-directory: aws
+        run: npm ci
+      # Run mocked repository and health handler tests without live AWS access.
+      - name: Run backend unit tests
+        working-directory: aws
+        run: npm test
+      # Match the SAM CLI version used for the development foundation.
+      - name: Configure SAM CLI
+        uses: aws-actions/setup-sam@v2
+        with:
+          version: '1.174.0'
+      # Lint the infrastructure template without a local AWS profile.
+      - name: Validate SAM template
+        run: sam validate --lint --template-file aws/template.yaml --region us-east-1
+      # Build native ZIP-based Lambda artifacts; do not upload or deploy them.
+      - name: Build SAM application
+        run: sam build --template-file aws/template.yaml --build-dir .aws-sam/build --region us-east-1
