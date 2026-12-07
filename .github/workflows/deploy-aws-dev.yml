@@ -1,8 +1,14 @@
 name: Deploy AWS development
 
-# Explicit dispatch avoids deploying every feature-branch push.
+# Manual deployment remains the permanent deployment mechanism.
+# The restricted push trigger temporarily enables initial CI/CD verification.
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feature/cicd-environments
+    paths:
+      - '.github/workflows/deploy-aws-dev.yml'
 
 permissions:
   contents: read
