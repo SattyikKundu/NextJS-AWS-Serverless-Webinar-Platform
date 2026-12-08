@@ -11,10 +11,7 @@
             "Condition": {
                 "StringEquals": {
                     "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-                    "token.actions.githubusercontent.com:sub": [
-                        "repo:SattyikKundu/NextJS-AWS-Serverless-Webinar-Platform:ref:refs/heads/main",
-                        "repo:SattyikKundu/NextJS-AWS-Serverless-Webinar-Platform:ref:refs/heads/feature/cicd-environments"
-                    ]
+                    "token.actions.githubusercontent.com:sub": "repo:SattyikKundu@40326941/NextJS-AWS-Serverless-Webinar-Platform@1465048489:ref:refs/heads/main"
                 }
             }
         }

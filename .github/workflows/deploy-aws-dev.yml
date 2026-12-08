@@ -1,14 +1,8 @@
 name: Deploy AWS development
 
-# Manual deployment remains the permanent deployment mechanism.
-# The restricted push trigger temporarily enables initial CI/CD verification.
+# Development deployments require explicit manual dispatch.
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - feature/cicd-environments
-    paths:
-      - '.github/workflows/deploy-aws-dev.yml'
 
 permissions:
   contents: read
@@ -19,8 +13,8 @@ concurrency:
 
 jobs:
   validate:
-    # Only the two branches authorized by the current IAM trust may deploy.
-    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/cicd-environments'
+    # Only the main branch is authorized to deploy AWS infrastructure.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -58,7 +52,7 @@ jobs:
           sam validate --lint --template-file aws/template.yaml --region us-east-1
           sam build --template-file aws/template.yaml --build-dir .aws-sam/build --region us-east-1
       - name: Preserve validated deployment artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: sam-development-build
           path: .aws-sam/build/
@@ -84,7 +78,7 @@ jobs:
       SAM_CLI_TELEMETRY: '0'
       AWS_PAGER: ''
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: sam-development-build
           path: .aws-sam/build
@@ -104,56 +98,8 @@ jobs:
             echo "::error::AWS_DEV_DEPLOYMENT_ROLE_ARN does not match the expected deployment role."
             exit 1
           fi
-      # Temporarily inspect non-secret OIDC claims to diagnose IAM trust failures.
-      - name: Diagnose GitHub OIDC identity
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          # Request an OIDC token using the intended AWS audience.
-          token_response=$(curl --fail --silent --show-error \
-            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com")
-
-          # Extract the token without printing it to the workflow log.
-          oidc_token=$(jq -er '.value' <<< "$token_response")
-
-          # Mask the token as an additional precaution.
-          echo "::add-mask::$oidc_token"
-
-          # Decode and display only selected non-secret identity claims.
-          printf '%s' "$oidc_token" | python3 -c '
-          import sys
-          import json
-          import base64
-
-          token = sys.stdin.read().strip()
-          payload = token.split(".")[1]
-          payload += "=" * (-len(payload) % 4)
-          claims = json.loads(base64.urlsafe_b64decode(payload))
-
-          selected_claims = [
-              "iss",
-              "aud",
-              "sub",
-              "repository",
-              "repository_owner",
-              "ref",
-              "event_name",
-              "environment",
-              "job_workflow_ref"
-          ]
-
-          print(json.dumps({
-              key: claims.get(key)
-              for key in selected_claims
-          }, indent=2))
-          '
-
-          # Remove temporary token variables from the shell.
-          unset oidc_token token_response
       - name: Obtain temporary AWS credentials
-        uses: aws-actions/configure-aws-credentials@v5
+        uses: aws-actions/configure-aws-credentials@v6.3.2
         with:
           role-to-assume: ${{ vars.AWS_DEV_DEPLOYMENT_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
