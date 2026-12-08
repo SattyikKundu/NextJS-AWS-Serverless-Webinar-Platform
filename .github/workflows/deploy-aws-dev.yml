@@ -80,6 +80,7 @@ jobs:
       ARTIFACT_BUCKET: ${{ vars.AWS_DEV_ARTIFACT_BUCKET }}
       ARTIFACT_PREFIX: ${{ vars.AWS_DEV_ARTIFACT_PREFIX }}
       EXECUTION_ROLE: ${{ vars.AWS_DEV_CLOUDFORMATION_ROLE_ARN }}
+      DEPLOYMENT_ROLE: ${{ vars.AWS_DEV_DEPLOYMENT_ROLE_ARN }}
       SAM_CLI_TELEMETRY: '0'
       AWS_PAGER: ''
     steps:
@@ -98,6 +99,59 @@ jobs:
           [[ "$ARTIFACT_BUCKET" == "webinar-platform-dev-artifacts-$EXPECTED_ACCOUNT" ]]
           [[ "$ARTIFACT_PREFIX" == webinar-platform/dev ]]
           [[ "$EXECUTION_ROLE" == "arn:aws:iam::$EXPECTED_ACCOUNT:role/webinar-platform-dev-cloudformation-role" ]]
+          # Confirm that GitHub will assume the intended development role.
+          if [[ "$DEPLOYMENT_ROLE" != "arn:aws:iam::$EXPECTED_ACCOUNT:role/webinar-platform-dev-github-deployment-role" ]]; then
+            echo "::error::AWS_DEV_DEPLOYMENT_ROLE_ARN does not match the expected deployment role."
+            exit 1
+          fi
+      # Temporarily inspect non-secret OIDC claims to diagnose IAM trust failures.
+      - name: Diagnose GitHub OIDC identity
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Request an OIDC token using the intended AWS audience.
+          token_response=$(curl --fail --silent --show-error \
+            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com")
+
+          # Extract the token without printing it to the workflow log.
+          oidc_token=$(jq -er '.value' <<< "$token_response")
+
+          # Mask the token as an additional precaution.
+          echo "::add-mask::$oidc_token"
+
+          # Decode and display only selected non-secret identity claims.
+          printf '%s' "$oidc_token" | python3 -c '
+          import sys
+          import json
+          import base64
+
+          token = sys.stdin.read().strip()
+          payload = token.split(".")[1]
+          payload += "=" * (-len(payload) % 4)
+          claims = json.loads(base64.urlsafe_b64decode(payload))
+
+          selected_claims = [
+              "iss",
+              "aud",
+              "sub",
+              "repository",
+              "repository_owner",
+              "ref",
+              "event_name",
+              "environment",
+              "job_workflow_ref"
+          ]
+
+          print(json.dumps({
+              key: claims.get(key)
+              for key in selected_claims
+          }, indent=2))
+          '
+
+          # Remove temporary token variables from the shell.
+          unset oidc_token token_response
       - name: Obtain temporary AWS credentials
         uses: aws-actions/configure-aws-credentials@v5
         with:
