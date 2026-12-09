@@ -16,7 +16,7 @@ The development AWS infrastructure foundation has been deployed successfully usi
 |---|---|---|---|
 | Public website | WordPress, Elementor | Webinar catalog and public registration interface | Plugin scaffolding established |
 | Organizer application | Next.js, React, TypeScript, Tailwind CSS | Authenticated webinar management interface | Application scaffolding established |
-| Frontend hosting | Vercel | Next.js application hosting | Planned |
+| Frontend hosting | Vercel | Next.js application hosting | Initial deployment established |
 | WordPress hosting | AccuWeb Hosting | Public website hosting | Planned integration |
 | Backend | AWS Lambda, API Gateway | Application APIs and server-side processing | Initial infrastructure deployed |
 | Data storage | Amazon DynamoDB | Webinar, registration, notification, and audit records | Initial tables deployed |
@@ -30,7 +30,7 @@ The development AWS infrastructure foundation has been deployed successfully usi
 | Observability | Amazon CloudWatch | Operational logging and monitoring | Initial logging established |
 | Cost management | AWS Budgets | AWS cost monitoring and notifications | Initial budget configured |
 | Infrastructure | AWS SAM, CloudFormation | Infrastructure as code | Development foundation deployed |
-| Automation | GitHub Actions | Continuous integration and deployment workflows | Planned |
+| Automation | GitHub Actions | Continuous integration and deployment workflows | Development CI/CD established |
 
 Implementation status reflects the current development foundation rather than the complete planned application architecture.
 
@@ -250,7 +250,7 @@ The development infrastructure includes:
 
 The current development authorization configuration includes broad developer permissions and regional API Gateway provisioning permissions.
 
-Further security hardening and automated deployment authorization will be introduced during subsequent implementation stages.
+Automated development deployment authorization has been established through scoped IAM permissions and GitHub OIDC. Further application-level security hardening will be introduced during subsequent implementation stages.
 
 ### Health Endpoint
 
@@ -285,12 +285,14 @@ The actual deployed endpoint can be retrieved from the CloudFormation stack outp
 | [AWS Development Deployment Guide](docs/infrastructure/aws-deployment-guide.md) | Bootstrap configuration, SAM deployment, verification, and troubleshooting procedures |
 | [AWS Foundation Verification Record](docs/infrastructure/aws-foundation-verification.md) | Recorded test results, deployment evidence, configuration verification, and temporary resource cleanup |
 | [IAM Policy Templates](aws/infrastructure/iam/) | Sanitized permission policies and service trust relationships |
+| [CI/CD and Deployment Environments](docs/infrastructure/cicd-deployment-guide.md) | Continuous integration, deployment automation, environment configuration, and recovery procedures |
+| [CI/CD Verification Record](docs/infrastructure/cicd-verification.md) | Recorded CI/CD results, authentication remediation, deployment safeguards, and acceptance checks |
 
 The IAM templates contain account-specific placeholders that must be replaced before submission to AWS IAM.
 
 ## Current Implementation Status
 
-**Phase: AWS development infrastructure foundation**
+**Phase: CI/CD and deployment environment foundation**
 
 ### Completed
 
@@ -313,6 +315,16 @@ The IAM templates contain account-specific placeholders that must be replaced be
 - Infrastructure configuration verification.
 - Temporary AWS learning resource cleanup.
 - Infrastructure architecture and deployment documentation.
+- Automated GitHub Actions continuous integration.
+- Node.js 24-based CI/CD action configuration.
+- OIDC-authenticated AWS development deployment.
+- Scoped GitHub deployment IAM role and permissions.
+- Immutable GitHub OIDC subject-based trust restrictions.
+- Validated SAM deployment artifact transfer.
+- Protected main branch and mandatory CI status checks.
+- GitHub production environment configuration.
+- Vercel frontend hosting and environment separation.
+- CI/CD deployment and verification documentation.
 
 ### Recorded Verification Results
 
@@ -330,12 +342,19 @@ The IAM templates contain account-specific placeholders that must be replaced be
 | IAM policy template export | 5 of 5 validated |
 | Temporary learning resource cleanup | 5 of 5 removed |
 | Post-cleanup API health check | HTTP 200 |
+| Next.js continuous integration | Passed |
+| AWS backend continuous integration | Passed |
+| GitHub OIDC authentication | Passed |
+| Automated AWS development deployment | Passed — no-change deployment |
+| Main branch protection | Verified |
+| GitHub production environment | Configured — main only |
+| Vercel initial production deployment | Ready |
+| Permanent main-branch AWS deployment | Pending final verification |
 
 These results describe the implemented infrastructure foundation and do not constitute acceptance of the complete webinar application.
 
 ### Upcoming Implementation
 
-- Automated CI/CD workflows and deployment environment configuration.
 - Organizer authentication and authorization.
 - Webinar creation and management workflows.
 - Public webinar catalog and registration APIs.

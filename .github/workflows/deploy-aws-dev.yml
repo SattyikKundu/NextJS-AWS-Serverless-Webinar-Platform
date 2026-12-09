@@ -1,0 +1,125 @@
+name: Deploy AWS development
+
+# Development deployments require explicit manual dispatch.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aws-development-deployment
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    # Only the main branch is authorized to deploy AWS infrastructure.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            nextjs/package-lock.json
+            aws/package-lock.json
+      # Repeat quality checks against the exact revision being deployed.
+      - name: Validate frontend
+        working-directory: nextjs
+        run: |
+          npm ci
+          npm audit --audit-level=high
+          npm run lint
+          npx --no-install next typegen
+          npx --no-install tsc --noEmit
+          npm run build
+      - name: Validate backend
+        working-directory: aws
+        run: |
+          npm ci
+          npm audit --audit-level=high
+          npm test
+      - uses: aws-actions/setup-sam@v3
+        with:
+          version: '1.174.0'
+      - name: Validate and build SAM
+        run: |
+          sam validate --lint --template-file aws/template.yaml --region us-east-1
+          sam build --template-file aws/template.yaml --build-dir .aws-sam/build --region us-east-1
+      - name: Preserve validated deployment artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: sam-development-build
+          path: .aws-sam/build/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+  deploy:
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    # Only this job can request an OIDC token.
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      EXPECTED_ACCOUNT: ${{ vars.AWS_ACCOUNT_ID }}
+      STACK_NAME: ${{ vars.AWS_DEV_STACK_NAME }}
+      ARTIFACT_BUCKET: ${{ vars.AWS_DEV_ARTIFACT_BUCKET }}
+      ARTIFACT_PREFIX: ${{ vars.AWS_DEV_ARTIFACT_PREFIX }}
+      EXECUTION_ROLE: ${{ vars.AWS_DEV_CLOUDFORMATION_ROLE_ARN }}
+      DEPLOYMENT_ROLE: ${{ vars.AWS_DEV_DEPLOYMENT_ROLE_ARN }}
+      SAM_CLI_TELEMETRY: '0'
+      AWS_PAGER: ''
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: sam-development-build
+          path: .aws-sam/build
+      - uses: aws-actions/setup-sam@v3
+        with:
+          version: '1.174.0'
+      - name: Validate deployment target
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_ACCOUNT" =~ ^[0-9]{12}$ ]]
+          [[ "$AWS_REGION" == us-east-1 && "$STACK_NAME" == webinar-platform-dev ]]
+          [[ "$ARTIFACT_BUCKET" == "webinar-platform-dev-artifacts-$EXPECTED_ACCOUNT" ]]
+          [[ "$ARTIFACT_PREFIX" == webinar-platform/dev ]]
+          [[ "$EXECUTION_ROLE" == "arn:aws:iam::$EXPECTED_ACCOUNT:role/webinar-platform-dev-cloudformation-role" ]]
+          # Confirm that GitHub will assume the intended development role.
+          if [[ "$DEPLOYMENT_ROLE" != "arn:aws:iam::$EXPECTED_ACCOUNT:role/webinar-platform-dev-github-deployment-role" ]]; then
+            echo "::error::AWS_DEV_DEPLOYMENT_ROLE_ARN does not match the expected deployment role."
+            exit 1
+          fi
+      - name: Obtain temporary AWS credentials
+        uses: aws-actions/configure-aws-credentials@v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEV_DEPLOYMENT_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          allowed-account-ids: ${{ vars.AWS_ACCOUNT_ID }}
+          role-session-name: webinar-dev-${{ github.run_id }}
+      - name: Deploy existing development stack
+        run: |
+          set -euo pipefail
+          aws sts get-caller-identity
+          sam deploy --template-file .aws-sam/build/template.yaml \
+            --stack-name "$STACK_NAME" --s3-bucket "$ARTIFACT_BUCKET" \
+            --s3-prefix "$ARTIFACT_PREFIX" --role-arn "$EXECUTION_ROLE" \
+            --parameter-overrides EnvironmentName=dev --region "$AWS_REGION" \
+            --no-confirm-changeset --no-fail-on-empty-changeset
+      - name: Verify stack and public health endpoint
+        run: |
+          set -euo pipefail
+          status=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --query 'Stacks[0].StackStatus' --output text)
+          [[ "$status" == UPDATE_COMPLETE || "$status" == CREATE_COMPLETE ]]
+          endpoint=$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --query "Stacks[0].Outputs[?OutputKey=='HealthEndpointUrl'].OutputValue | [0]" --output text)
+          response=$(curl --fail --silent --show-error --retry 3 --max-time 20 "$endpoint")
+          jq -e '.service == "webinar-platform-api" and .status == "healthy" and .environment == "dev"' <<< "$response"
+          printf 'Stack: %s\nHealth: %s\n' "$status" "$response"
