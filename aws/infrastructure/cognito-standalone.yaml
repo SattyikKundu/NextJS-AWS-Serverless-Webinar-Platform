@@ -1,0 +1,117 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  Reproducible organizer Cognito configuration for NEW environments only.
+  Do not deploy over the manually provisioned existing dev user pool.
+Parameters:
+  EnvironmentName:
+    Type: String
+    AllowedValues: [dev, staging, prod]
+    Default: dev
+  CallbackUrl:
+    Type: String
+    Description: Exact HTTPS redirect URI, or http://localhost:3000/auth/callback for local development.
+    Default: http://localhost:3000/auth/callback
+  LogoutUrl:
+    Type: String
+    Default: http://localhost:3000/
+    Description: Exact allowed sign-out redirect URI.
+  DomainPrefix:
+    Type: String
+    AllowedPattern: '^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])?$'
+    Description: Globally available Cognito hosted-domain prefix in the target region.
+Resources:
+  OrganizerUserPool:
+    Type: AWS::Cognito::UserPool
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      UserPoolName: !Sub webinar-platform-${EnvironmentName}-organizers
+      UserPoolTier: ESSENTIALS
+      UsernameAttributes: [email]
+      AutoVerifiedAttributes: [email]
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: true
+      MfaConfiguration: 'ON'
+      EnabledMfas: [SOFTWARE_TOKEN_MFA]
+      AccountRecoverySetting:
+        RecoveryMechanisms:
+          - Name: verified_email
+            Priority: 1
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 12
+          RequireUppercase: true
+          RequireLowercase: true
+          RequireNumbers: true
+          RequireSymbols: true
+          TemporaryPasswordValidityDays: 7
+      Schema:
+        - Name: email
+          AttributeDataType: String
+          Required: true
+          Mutable: true
+      UserPoolTags:
+        Project: WebinarPlatform
+        Environment: !Ref EnvironmentName
+        ManagedBy: CloudFormation
+  OrganizerGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      UserPoolId: !Ref OrganizerUserPool
+      GroupName: organizers
+      Description: Authorized webinar platform organizers
+      Precedence: 0
+  OrganizerResourceServer:
+    Type: AWS::Cognito::UserPoolResourceServer
+    Properties:
+      UserPoolId: !Ref OrganizerUserPool
+      Identifier: webinar-platform-api
+      Name: !Sub webinar-platform-${EnvironmentName}-api
+      Scopes:
+        - ScopeName: organizer
+          ScopeDescription: Access authorized webinar organizer API operations
+  OrganizerAppClient:
+    Type: AWS::Cognito::UserPoolClient
+    DependsOn: OrganizerResourceServer
+    Properties:
+      UserPoolId: !Ref OrganizerUserPool
+      ClientName: !Sub webinar-platform-${EnvironmentName}-organizer-client
+      GenerateSecret: false
+      PreventUserExistenceErrors: ENABLED
+      EnableTokenRevocation: true
+      AllowedOAuthFlowsUserPoolClient: true
+      AllowedOAuthFlows: [code]
+      AllowedOAuthScopes: [openid, email, webinar-platform-api/organizer]
+      SupportedIdentityProviders: [COGNITO]
+      CallbackURLs: [!Ref CallbackUrl]
+      LogoutURLs: [!Ref LogoutUrl]
+      AccessTokenValidity: 15
+      IdTokenValidity: 15
+      RefreshTokenValidity: 1
+      TokenValidityUnits:
+        AccessToken: minutes
+        IdToken: minutes
+        RefreshToken: days
+  OrganizerManagedLoginBranding:
+    Type: AWS::Cognito::ManagedLoginBranding
+    Properties:
+      UserPoolId: !Ref OrganizerUserPool
+      ClientId: !Ref OrganizerAppClient
+      UseCognitoProvidedValues: true
+  OrganizerDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      UserPoolId: !Ref OrganizerUserPool
+      Domain: !Ref DomainPrefix
+      ManagedLoginVersion: 2
+Outputs:
+  UserPoolId:
+    Value: !Ref OrganizerUserPool
+  AppClientId:
+    Value: !Ref OrganizerAppClient
+  Issuer:
+    Value: !Sub https://cognito-idp.${AWS::Region}.${AWS::URLSuffix}/${OrganizerUserPool}
+  ManagedLoginDomain:
+    Value: !Sub https://${DomainPrefix}.auth.${AWS::Region}.amazoncognito.com
+  OrganizerScope:
+    Value: webinar-platform-api/organizer

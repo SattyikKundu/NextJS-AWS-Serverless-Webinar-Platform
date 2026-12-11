@@ -118,6 +118,53 @@
             "Effect": "Allow",
             "Action": "cloudformation:CreateChangeSet",
             "Resource": "arn:aws:cloudformation:us-east-1:aws:transform/Serverless-2016-10-31"
+        },
+        {
+            "Sid": "ManageOrganizerIdentityLambdaFunction",
+            "Effect": "Allow",
+            "Action": [
+                "lambda:CreateFunction",
+                "lambda:GetFunction",
+                "lambda:GetFunctionConfiguration",
+                "lambda:UpdateFunctionCode",
+                "lambda:UpdateFunctionConfiguration",
+                "lambda:DeleteFunction",
+                "lambda:AddPermission",
+                "lambda:RemovePermission",
+                "lambda:GetPolicy",
+                "lambda:ListTags",
+                "lambda:TagResource",
+                "lambda:UntagResource"
+            ],
+            "Resource": "arn:aws:lambda:us-east-1:<AWS_ACCOUNT_ID>:function:webinar-platform-dev-organizer-identity"
+        },
+        {
+            "Sid": "ManageOrganizerIdentityLogGroup",
+            "Effect": "Allow",
+            "Action": [
+                "logs:CreateLogGroup",
+                "logs:DeleteLogGroup",
+                "logs:PutRetentionPolicy",
+                "logs:DeleteRetentionPolicy",
+                "logs:ListTagsForResource",
+                "logs:TagResource",
+                "logs:UntagResource"
+            ],
+            "Resource": [
+                "arn:aws:logs:us-east-1:<AWS_ACCOUNT_ID>:log-group:/aws/lambda/webinar-platform-dev-organizer-identity",
+                "arn:aws:logs:us-east-1:<AWS_ACCOUNT_ID>:log-group:/aws/lambda/webinar-platform-dev-organizer-identity:*"
+            ]
+        },
+        {
+            "Sid": "PassOrganizerIdentityLambdaRole",
+            "Effect": "Allow",
+            "Action": "iam:PassRole",
+            "Resource": "arn:aws:iam::<AWS_ACCOUNT_ID>:role/webinar-platform-dev-organizer-identity-role",
+            "Condition": {
+                "StringEquals": {
+                    "iam:PassedToService": "lambda.amazonaws.com"
+                }
+            }
         }
     ]
 }
