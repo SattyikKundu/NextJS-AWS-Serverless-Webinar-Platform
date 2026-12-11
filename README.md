@@ -180,7 +180,7 @@ The development environment uses a named AWS CLI profile associated with an auth
 
 Account-specific identifiers are resolved during deployment or represented using placeholders in reusable infrastructure documentation.
 
-Staging and production environments have not yet been provisioned.
+AWS staging and production backend environments have not yet been provisioned. Vercel production hosting is established for the frontend foundation only.
 
 ## AWS Infrastructure Foundation
 
@@ -349,7 +349,10 @@ The IAM templates contain account-specific placeholders that must be replaced be
 | Main branch protection | Verified |
 | GitHub production environment | Configured — main only |
 | Vercel initial production deployment | Ready |
-| Permanent main-branch AWS deployment | Pending final verification |
+| Protected pull request #1 | Merged — bf7c50a |
+| Main-branch continuous integration | Passed — workflow run 48209236964 |
+| Vercel feature Preview and post-merge production deployments | Ready |
+| Permanent main-branch AWS deployment | Passed — workflow run 48209345183 |
 
 These results describe the implemented infrastructure foundation and do not constitute acceptance of the complete webinar application.
 
