@@ -1,3 +1,4 @@
+import { connection } from 'next/server';
 // Server-side authorization-code exchange; do not reveal codes or tokens to browser JS.
 import { NextRequest, NextResponse } from 'next/server';
 import { timingSafeEqual } from 'node:crypto';
@@ -8,6 +9,8 @@ import { accessCookieName, refreshCookieName, stateCookieName,
 
 
 export async function GET(request: NextRequest) {
+  // Authentication must run during an actual request.
+  await connection();
   const cfg = authConfig();
   const response = NextResponse.redirect(new URL('/dashboard', cfg.origin), { status: 303 });
   const fail = () => {

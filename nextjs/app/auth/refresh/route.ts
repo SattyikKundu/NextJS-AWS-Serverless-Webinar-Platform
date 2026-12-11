@@ -1,3 +1,4 @@
+import { connection } from 'next/server';
 // Refresh tokens only on the server; redirect to Cognito login if refresh is no longer valid.
 import { NextRequest, NextResponse } from 'next/server';
 import { authConfig } from '@/lib/auth/config';
@@ -6,6 +7,8 @@ import { verifyOrganizerAccessToken } from '@/lib/auth/tokens';
 
 
 export async function GET(request: NextRequest) {
+  // Authentication must run during an actual request.
+  await connection();
   const cfg = authConfig();
   const refreshToken = request.cookies.get(refreshCookieName)?.value;
   const relogin = () => {

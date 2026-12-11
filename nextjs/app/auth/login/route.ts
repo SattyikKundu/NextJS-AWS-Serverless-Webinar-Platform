@@ -1,3 +1,4 @@
+import { connection } from 'next/server';
 // Generate PKCE state and redirect the browser to Cognito managed login.
 import { NextResponse } from 'next/server';
 import { authConfig } from '@/lib/auth/config';
@@ -6,6 +7,8 @@ import { createPkce } from '@/lib/auth/pkce.mjs';
 
 
 export async function GET() {
+  // Authentication must run during an actual request.
+  await connection();
   const cfg = authConfig();
   const { verifier, challenge, state } = createPkce();
   const url = new URL('/oauth2/authorize', cfg.domain);
