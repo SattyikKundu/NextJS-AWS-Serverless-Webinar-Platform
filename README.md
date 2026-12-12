@@ -15,12 +15,12 @@ The development AWS infrastructure foundation has been deployed successfully usi
 | Layer | Technology | Responsibility | Implementation status |
 |---|---|---|---|
 | Public website | WordPress, Elementor | Webinar catalog and public registration interface | Plugin scaffolding established |
-| Organizer application | Next.js, React, TypeScript, Tailwind CSS | Authenticated webinar management interface | Application scaffolding established |
+| Organizer application | Next.js, React, TypeScript, Tailwind CSS | Authenticated webinar management interface | Cognito-protected development dashboard implemented |
 | Frontend hosting | Vercel | Next.js application hosting | Initial deployment established |
 | WordPress hosting | AccuWeb Hosting | Public website hosting | Planned integration |
-| Backend | AWS Lambda, API Gateway | Application APIs and server-side processing | Initial infrastructure deployed |
+| Backend | AWS Lambda, API Gateway | Application APIs and server-side processing | Public health and Cognito-protected organizer identity API deployed in dev |
 | Data storage | Amazon DynamoDB | Webinar, registration, notification, and audit records | Initial tables deployed |
-| Authentication | Amazon Cognito | Organizer authentication | Planned |
+| Authentication | Amazon Cognito | Organizer authentication | Local login, PKCE, MFA, JWT/group verification, refresh and logout implemented |
 | Event processing | Amazon EventBridge | Application event distribution | Planned |
 | Background processing | Amazon SQS | Asynchronous processing and failure handling | Planned |
 | Scheduling | Amazon EventBridge Scheduler | Scheduled webinar reminders | Planned |
@@ -52,7 +52,10 @@ samples/       Sample API payloads and demonstration data
 aws/
 ├── events/
 ├── functions/
-│   └── health/
+│   ├── health/
+│   │   ├── index.mjs
+│   │   └── index.test.mjs
+│   └── organizer-identity/
 │       ├── index.mjs
 │       └── index.test.mjs
 ├── infrastructure/
@@ -161,7 +164,7 @@ The Next.js environment template is located at:
 
 `nextjs/.env.example`
 
-Copy it to `nextjs/.env.local` when local configuration is required. Populate the local file with the appropriate non-secret public configuration values.
+Copy it to the ignored `nextjs/.env.local`. Use your Cognito stack outputs for the server-only `COGNITO_*` values, and the deployed application stack `WebinarApiBaseUrl` output for `NEXT_PUBLIC_API_BASE_URL`. Never commit tokens, credentials, or MFA material. Follow the [Cognito reproducibility guide](docs/infrastructure/cognito-reproducibility.md) for environment-specific setup.
 
 Never commit credentials, access keys, API secrets, or real user data.
 
@@ -180,7 +183,7 @@ The development environment uses a named AWS CLI profile associated with an auth
 
 Account-specific identifiers are resolved during deployment or represented using placeholders in reusable infrastructure documentation.
 
-AWS staging and production backend environments have not yet been provisioned. Vercel production hosting is established for the frontend foundation only.
+Local Cognito authentication is implemented; Vercel-hosted authentication still requires appropriate runtime variables and registered callback/logout URLs. AWS staging and production backend environments have not yet been provisioned. Vercel production hosting is established for the frontend foundation only.
 
 ## AWS Infrastructure Foundation
 
@@ -222,13 +225,15 @@ The health function provides a lightweight public liveness endpoint and intentio
 |---|---|---|
 | API Gateway | webinar-platform-dev-api | Regional REST API |
 | Lambda | webinar-platform-dev-health | Public health endpoint |
+| Lambda | webinar-platform-dev-organizer-identity | Cognito-protected organizer identity endpoint |
 | DynamoDB | webinar-platform-dev-webinars | Webinar records |
 | DynamoDB | webinar-platform-dev-registrations | Attendee registration records |
 | DynamoDB | webinar-platform-dev-notification-jobs | Notification processing state |
 | DynamoDB | webinar-platform-dev-audit-events | Application audit events |
 | CloudWatch Logs | /aws/lambda/webinar-platform-dev-health | Health function execution logs |
+| CloudWatch Logs | /aws/lambda/webinar-platform-dev-organizer-identity | Organizer identity execution logs |
 
-The initial application stack contains ten CloudFormation-managed resources, including generated API Gateway deployment and stage resources and Lambda invocation permissions.
+The original infrastructure foundation contained ten CloudFormation-managed resources. Branch 04 subsequently added the protected organizer identity Lambda, its log group, and API Gateway authorization. The ten-resource figure describes the historical baseline.
 
 Separate bootstrap resources provide deployment artifact storage, developer authorization, infrastructure execution authorization, and Lambda runtime authorization.
 
@@ -286,13 +291,16 @@ The actual deployed endpoint can be retrieved from the CloudFormation stack outp
 | [AWS Foundation Verification Record](docs/infrastructure/aws-foundation-verification.md) | Recorded test results, deployment evidence, configuration verification, and temporary resource cleanup |
 | [IAM Policy Templates](aws/infrastructure/iam/) | Sanitized permission policies and service trust relationships |
 | [CI/CD and Deployment Environments](docs/infrastructure/cicd-deployment-guide.md) | Continuous integration, deployment automation, environment configuration, and recovery procedures |
-| [CI/CD Verification Record](docs/infrastructure/cicd-verification.md) | Recorded CI/CD results, authentication remediation, deployment safeguards, and acceptance checks |
+| [CI/CD Verification Record](docs/infrastructure/cicd-verification.md) | Historical Branch 03 deployment acceptance |
+| [Cognito Reproducibility](docs/infrastructure/cognito-reproducibility.md) | Existing development pool and independent AWS-account setup |
+| [Organizer API Deployment](docs/infrastructure/organizer-api-deployment.md) | IAM/bootstrap steps, environment-specific deployment, and endpoint testing |
+| [Branch 04 Verification](docs/infrastructure/branch04-verification.md) | Development deployment evidence, remaining integration checks, and limitations |
 
 The IAM templates contain account-specific placeholders that must be replaced before submission to AWS IAM.
 
 ## Current Implementation Status
 
-**Phase: CI/CD and deployment environment foundation**
+**Phase: Cognito organizer authentication and protected AWS identity API foundation (Branch 04)**
 
 ### Completed
 
@@ -325,6 +333,11 @@ The IAM templates contain account-specific placeholders that must be replaced be
 - GitHub production environment configuration.
 - Vercel frontend hosting and environment separation.
 - CI/CD deployment and verification documentation.
+- Cognito Managed Login (OAuth code with PKCE), MFA, validated tokens, secure session refresh and logout in local development.
+- Protected organizer dashboard and Next.js identity endpoints.
+- Cognito-authorized organizer identity Lambda and API Gateway route.
+- Version-controlled Cognito CloudFormation and scoped IAM templates for reproduction.
+- Successful AWS development deployment workflow run 48777794810 on merged main commit 67367f4.
 
 ### Recorded Verification Results
 
@@ -356,9 +369,11 @@ The IAM templates contain account-specific placeholders that must be replaced be
 
 These results describe the implemented infrastructure foundation and do not constitute acceptance of the complete webinar application.
 
+**Branch 04 update:** The historical 14-test and ten-resource results above are from the original AWS foundation. Branch 04 passed 22 backend tests, SAM validation, a local Next.js production build, and local Cognito login/MFA/dashboard/logout checks; development deployment workflow [48777794810](https://github.com/SattyikKundu/NextJS-AWS-Serverless-Webinar-Platform/actions/runs/48777794810) succeeded. Authenticated/unauthenticated browser tests against the new deployed identity endpoint remain pending. See [Branch 04 Verification](docs/infrastructure/branch04-verification.md).
+
 ### Upcoming Implementation
 
-- Organizer authentication and authorization.
+- Hosted production organizer authentication and authorization (local development authentication is implemented).
 - Webinar creation and management workflows.
 - Public webinar catalog and registration APIs.
 - WordPress and Elementor application integration.
