@@ -1,63 +1,118 @@
-# Organizer identity API — Branch 04
+# Organizer identity API — deployment and verification (Branch 04)
 
-## Purpose and existing deployment boundaries
+**Implemented in development:** `GET /organizer/me` on the existing AWS SAM REST API. API Gateway uses a Cognito authorizer requiring the `webinar-platform-api/organizer` scope. The Lambda additionally checks token type, app-client ID, `organizers` group membership and subject. `GET /health` remains public. No DynamoDB access is required by this identity-only Lambda.
 
-This package adds `GET /organizer/me` to the **existing** AWS SAM REST API. API Gateway requires the Cognito OAuth access-token scope `webinar-platform-api/organizer` and verifies Cognito tokens. Lambda additionally verifies token type, public app-client ID, group membership `organizers`, and subject. `/health` remains public. No DynamoDB permissions are needed for this identity-only endpoint.
+**Choose a path before copying commands.** An existing AWS account, a fresh account and a future production environment have different prerequisites. Example account IDs, API IDs, profiles and stack names are **not portable deployment values**.
 
-Keep the existing Cognito user pool (`us-east-1_CICBlgTYu`), app client (`5c59c64pfcinr3vmltmntje8i2`) and IAM deployment roles intact. The independent `aws/infrastructure/cognito-standalone.yaml` is intended ONLY for a **new account or environment**, not for creating a second Cognito pool in the current account.
+## Path A: maintain the existing development environment
 
-## File placement and change inventory
+This path describes the repository owner's already-provisioned resources:
 
-- **New:** `aws/functions/organizer-identity/index.mjs` and `index.test.mjs`.
-- **New:** `aws/infrastructure/iam/organizer-identity-role-trust-policy.json` and `organizer-identity-execution-policy.json`.
-- **Replace existing template file:** `aws/infrastructure/iam/cloudformation-execution-policy.json` with the provided file. It preserves the original statement set and adds three restricted permissions for the new Lambda, log group and execution role.
-- **New:** `scripts/qa/apply-branch04-organizer-sam.ps1` — one-time, idempotent patch for `aws/template.yaml` (do not replace the entire SAM template).
-- **New:** `nextjs/app/api/organizer/backend-identity/route.ts` — server-side API proxy; does not expose access-token cookies to browser JavaScript.
+- AWS region: `us-east-1`; account: `612120247054`; profile: `webinar-dev`.
+- SAM stack: `webinar-platform-dev`; dedicated organizer Lambda role: `webinar-platform-dev-organizer-identity-role`.
+- Existing Cognito user pool: `us-east-1_CICBlgTYu`; app client: `5c59c64pfcinr3vmltmntje8i2`.
+- Existing GitHub workflow: `.github/workflows/deploy-aws-dev.yml`, manual dispatch from protected `main` only.
 
-## Step A: apply SAM changes once (local, no AWS mutation)
+**Do not deploy** `aws/infrastructure/cognito-standalone.yaml` into this environment. It is **not** the management template for the existing, manually created Cognito pool. Do not recreate the existing IAM roles or rerun the one-time SAM patch script: `aws/template.yaml` already includes the Branch 04 changes.
 
-From repository root, on `feature/cognito-auth`:
+Following the merged PR #2, workflow run [48777794810](https://github.com/SattyikKundu/NextJS-AWS-Serverless-Webinar-Platform/actions/runs/48777794810) completed successfully at commit `67367f4` on December 11, 2026. This confirms that the workflow completed, but **does not replace the authorization checks in Step D**.
+
+To deploy a *later, approved* change to this existing environment, use the existing main-only GitHub workflow. No new AWS Console setup is needed merely to repeat Step D.
+
+## Path B: reproduce in a separate AWS account
+
+This is a **manual-bootstrap plus infrastructure-as-code** process, not a one-command bootstrap. Another contributor must not reuse the owner's IDs or GitHub deployment role.
+
+1. Configure a non-root AWS CLI profile and region, verify identity with `aws sts get-caller-identity`, and decide on a unique environment/domain prefix. Review potential AWS charges.
+2. Deploy `aws/infrastructure/cognito-standalone.yaml` and retrieve the `UserPoolId`, `AppClientId`, `ManagedLoginDomain` and other outputs as described in [Cognito reproducibility](cognito-reproducibility.md#3-path-b-provision-cognito-in-another-account).
+3. Bootstrap the SAM deployment artifact bucket and application IAM roles. See the repository's [AWS development deployment guide](aws-deployment-guide.md) and [CI/CD deployment guide](cicd-deployment-guide.md) for the **existing** baseline. Their example names, profiles, account placeholders and GitHub OIDC trust conditions require adaptation to the new account and repository. The complete fresh-account bootstrap is **not yet an automated, validated end-to-end installer**.
+4. Create the organizer Lambda customer-managed policy from `aws/infrastructure/iam/organizer-identity-execution-policy.json`, replacing every `<AWS_ACCOUNT_ID>` placeholder. Create `webinar-platform-dev-organizer-identity-role` from `organizer-identity-role-trust-policy.json` and attach the policy. The role trusts only Lambda and the policy provides only the new log group's write actions.
+5. Create or update the CloudFormation execution policy using the *entire* `aws/infrastructure/iam/cloudformation-execution-policy.json`, replacing `<AWS_ACCOUNT_ID>` and confirming the existing baseline IAM policy/role setup. Attach it to the intended CloudFormation execution role. The added permissions cover the organizer Lambda, log group and restricted `iam:PassRole`. Existing policy statements also cover the baseline DynamoDB, health Lambda, API Gateway and artifact resources. Do not replace an unrelated account's existing policy without review.
+6. Deploy `aws/template.yaml` via SAM with a developer-controlled CloudFormation execution role and artifact bucket, overriding **both** `OrganizerUserPoolId` and `OrganizerAppClientId` using *your* Cognito stack outputs. The owner's GitHub workflow is hard-bound to the owner's development stack/region and does **not** deploy to arbitrary accounts. Its `EnvironmentName=dev` deployment also relies on the owner's configured CloudFormation parameter history/defaults, so a new account must supply the Cognito parameters explicitly.
+7. Retrieve the new application stack's `WebinarApiBaseUrl` output; populate your ignored `nextjs/.env.local` from your own account's Cognito and SAM outputs, then follow Step D.
+
+Example *local* SAM deployment command **after** the prerequisites have been completed (placeholders must be replaced; do not run against the owner's existing stack):
 
 ```powershell
-.\scripts\qa\apply-branch04-organizer-sam.ps1
-node --test aws/functions/organizer-identity/index.test.mjs
-npm --prefix aws test
-sam validate --lint --template-file aws/template.yaml --region us-east-1 --profile webinar-dev
-sam build --template-file aws/template.yaml --build-dir .aws-sam/build --region us-east-1 --profile webinar-dev
+$Profile = 'YOUR_AWS_PROFILE'
+$Region = 'us-east-1'
+$AppStack = 'webinar-platform-dev'
+$ArtifactBucket = 'YOUR_DEPLOYMENT_ARTIFACT_BUCKET'
+$ExecutionRoleArn = 'arn:aws:iam::YOUR_12_DIGIT_ACCOUNT_ID:role/YOUR_CLOUDFORMATION_EXECUTION_ROLE'
+$PoolId = 'YOUR_USER_POOL_ID_FROM_COGNITO_STACK'
+$ClientId = 'YOUR_APP_CLIENT_ID_FROM_COGNITO_STACK'
+
+sam build --template-file aws/template.yaml --region $Region
+if ($LASTEXITCODE -ne 0) { throw 'SAM build failed.' }
+
+sam deploy --template-file .aws-sam/build/template.yaml `
+  --stack-name $AppStack --region $Region --profile $Profile `
+  --s3-bucket $ArtifactBucket --role-arn $ExecutionRoleArn `
+  --parameter-overrides EnvironmentName=dev OrganizerUserPoolId=$PoolId OrganizerAppClientId=$ClientId `
+  --no-confirm-changeset --no-fail-on-empty-changeset
+if ($LASTEXITCODE -ne 0) { throw 'SAM deployment failed.' }
 ```
 
-Do not commit local `.env.local`, `.aws-sam`, tokens or administrative credentials.
+The template's `EnvironmentName` naming convention currently expects the baseline development IAM role names and artifact permissions; make sure those exact baseline resources exist or adapt the infrastructure with an approved change. The deployment example is **not** evidence that a fresh-account bootstrap has been tested.
 
-## Step B: provision least-privilege IAM (AWS administrative permissions required)
+## Path C: production is not part of this branch
 
-The live existing role is named `webinar-platform-dev-cloudformation-role`, with managed policy `WebinarPlatformDevCloudFormationExecutionPolicy`. Its original policy permits only the existing health Lambda. **It must be updated before deploying the new Lambda.** The GitHub OIDC deployment role and its existing policy do not require changes.
+The production backend, production user pool and callbacks, production-grade approval controls and a production-compatible Next.js identity proxy are not provisioned here. The proxy currently accepts HTTPS API Gateway `/dev` URLs only. Do not assume the owner's existing Vercel production frontend has functional Cognito sign-in; it requires separately configured hosted callbacks and server runtime variables.
 
-1. In the IAM Console, create a **customer managed** policy named `WebinarPlatformDevOrganizerIdentityExecutionPolicy` using the full JSON in `aws/infrastructure/iam/organizer-identity-execution-policy.json`. Replace `<AWS_ACCOUNT_ID>` with the target account's 12-digit ID. The only permissions are `logs:CreateLogStream` and `logs:PutLogEvents` scoped to the new Lambda log group.
-2. Create an IAM role named `webinar-platform-dev-organizer-identity-role` with **Custom trust policy**, pasting all of `organizer-identity-role-trust-policy.json`. Attach ONLY `WebinarPlatformDevOrganizerIdentityExecutionPolicy` to this role. No AWS managed Lambda basic role is necessary because logging is covered by the dedicated policy. No permission boundary changes are assumed.
-3. Open existing customer managed policy **`WebinarPlatformDevCloudFormationExecutionPolicy`** in IAM → Policies, choose **Edit** → JSON, and replace its policy document with the full provided replacement `cloudformation-execution-policy.json` after replacing `<AWS_ACCOUNT_ID>`. Save a new default version. It retains the original permissions and adds permissions only for the organizer-identity Lambda, its log group and `iam:PassRole` to the dedicated Lambda role.
-4. Verify the policy is still attached to **`webinar-platform-dev-cloudformation-role`**. If this account's IAM developer profile does not have policy-edit privileges, perform these one-time IAM operations using an authorized administrator. Do not broaden the GitHub role or use the root account simply to bypass an authorization error.
+## Step D: verify the deployed authorization boundary
 
-**Policy names (case-sensitive):** `WebinarPlatformDevOrganizerIdentityExecutionPolicy` and `WebinarPlatformDevCloudFormationExecutionPolicy`. **Role names (case-sensitive):** `webinar-platform-dev-organizer-identity-role` and `webinar-platform-dev-cloudformation-role`. IAM resource ARNs and replacement JSON are version-controlled, with account placeholders for portability.
+**Works with any correctly deployed development API**, not only the owner's historical API Gateway ID. Run the following from the repository root in VS Code PowerShell, substituting the profile, region and stack for the environment being tested. It retrieves the API URL from CloudFormation rather than hardcoding the physical API ID.
 
-## Step C: deploy to AWS development only
+```powershell
+$Profile = 'YOUR_AWS_PROFILE'        # Owner: webinar-dev
+$Region = 'us-east-1'
+$AppStack = 'YOUR_DEPLOYED_STACK_NAME' # Owner: webinar-platform-dev
 
-After IAM bootstrap, use the already established deployment workflow on the protected `main` branch **after PR merge**, or perform a documented local SAM deployment with the existing `webinar-dev` profile. The current SAM template's Cognito parameter defaults target the verified **development** pool and client. For another environment, override **both** `OrganizerUserPoolId` and `OrganizerAppClientId` with the values returned by its own Cognito CloudFormation stack. Never point a production backend at a development user pool.
+$ApiBase = aws cloudformation describe-stacks `
+  --stack-name $AppStack --region $Region --profile $Profile `
+  --query "Stacks[0].Outputs[?OutputKey=='WebinarApiBaseUrl'].OutputValue | [0]" `
+  --output text
+if ($LASTEXITCODE -ne 0 -or -not $ApiBase -or $ApiBase -eq 'None') {
+  throw 'WebinarApiBaseUrl output not found. Confirm stack deployment and name.'
+}
+Write-Host "Set NEXT_PUBLIC_API_BASE_URL=$ApiBase in nextjs/.env.local"
 
-Do not deploy from the feature branch through the main-only OIDC role. The standard GitHub workflow runs only from `main` and will perform SAM deployment and the existing health check after integration. No production AWS backend is provisioned by these instructions.
+# Node.js 24 is already a project prerequisite; no bearer token required.
+$env:WEBINAR_API_TEST_BASE = $ApiBase
+@'
+const base = process.env.WEBINAR_API_TEST_BASE;
+const [privateResponse, healthResponse] = await Promise.all([
+  fetch(`${base}/organizer/me`, { redirect: 'manual' }),
+  fetch(`${base}/health`, { redirect: 'manual' }),
+]);
+console.log(`AWS organizer endpoint, no token: ${privateResponse.status} (expected 401)`);
+console.log(`AWS public health endpoint: ${healthResponse.status} (expected 200)`);
+if (privateResponse.status !== 401 || healthResponse.status !== 200) process.exitCode = 1;
+'@ | node --input-type=module
+if ($LASTEXITCODE -ne 0) { throw 'One or more AWS endpoint checks failed.' }
+```
 
-## Step D: validate the endpoint without exposing bearer tokens
+Then set the actual `NEXT_PUBLIC_API_BASE_URL` value in **ignored** `nextjs/.env.local` along with the Cognito configuration for that same AWS environment. Restart `npm --prefix nextjs run dev` after changing environment variables. Check the following in a browser:
 
-After AWS deployment, start Next.js locally with `NEXT_PUBLIC_API_BASE_URL=https://b9bq2t14j0.execute-api.us-east-1.amazonaws.com/dev` and the existing Cognito configuration in ignored `nextjs/.env.local`. Sign in with an account in the Cognito `organizers` group, then open:
+| Check | Expected | Why |
+|---|---|---|
+| Signed-in organizer: `http://localhost:3000/api/organizer/backend-identity` | HTTP **200** with `subject`, `username`, `role: "organizer"`, `environment: "dev"` | Verifies the Next.js proxy forwarded a verified access token to the AWS-protected route. |
+| Private window, same local URL, no session | HTTP **401** | Verifies the local Next.js session boundary. |
+| AWS `/organizer/me` with no Authorization header | HTTP **401** | Verifies API Gateway rejects unauthenticated access. |
+| AWS `/health` | HTTP **200** and healthy JSON | Confirms the public route remains accessible. |
 
-- `http://localhost:3000/api/organizer/backend-identity` — expects `200` and `{subject, username, role: "organizer", environment: "dev"}`.
-- In a private browser window with no session, the same local route should return `401`.
-- `https://b9bq2t14j0.execute-api.us-east-1.amazonaws.com/dev/organizer/me` without a bearer token should be rejected by API Gateway (normally HTTP `401`).
-- `/dev/health` should still return its existing public healthy response.
+**Privacy:** Never paste access tokens, cookies, OAuth codes, MFA secrets, or authorization headers into GitHub or reports. Use only status codes and sanitized responses in verification evidence. Do not disable API Gateway authorization to make a test pass.
 
-Do not paste access tokens, cookies, authorization codes, MFA QR codes or identity headers into chat, logs, GitHub issues or public evidence files. API Gateway authorization is **not** bypassed for testing. A truly infrastructure-changing rollout and rollback remain separate operational verification tasks.
+## Repository file inventory and scope
 
-## Reproducibility for GitHub reviewers
+- Backend: `aws/functions/organizer-identity/index.mjs`, `index.test.mjs`, `aws/template.yaml`.
+- Dedicated IAM templates: `aws/infrastructure/iam/organizer-identity-role-trust-policy.json`, `organizer-identity-execution-policy.json`; CloudFormation permissions: `aws/infrastructure/iam/cloudformation-execution-policy.json`.
+- Organizer browser-to-AWS proxy: `nextjs/app/api/organizer/backend-identity/route.ts`.
+- Cognito provisioning for **new** accounts: `aws/infrastructure/cognito-standalone.yaml`.
+- `scripts/qa/apply-branch04-organizer-sam.ps1` was a one-time patch for the initial branch. **Do not rerun against the already updated template.**
 
-A reviewer in another AWS account first deploys `aws/infrastructure/cognito-standalone.yaml` with unique domain prefix and approved callback URLs, creates and enrolls an organizer user, and then deploys the core SAM stack with the **two new Cognito IDs supplied as parameter overrides**. The reviewer must bootstrap an artifact bucket, the CloudFormation execution role, existing health execution role, and the new identity execution role and scoped policies as documented. Role/account/pool identifiers are not copyable unchanged across accounts. The repository's manual bootstrap roles are deliberately separate from application stack resources, so the process is reproducible but **not yet a one-command clean-account deployment**.
+## Deferred work and cleanup cautions
 
-AWS costs may apply, especially for Cognito Essentials, data protection, CloudWatch and AWS SAM resources. Review cost controls before deployment; do not casually delete retained or deletion-protected DynamoDB tables.
+- Fresh-account IAM bootstrap, policies, GitHub OIDC trust and artifact storage are not packaged as one automated bootstrap. Instructions exist, but an independent clean-account deployment has **not** been acceptance-tested.
+- A true infrastructure-changing rollout and rollback exercise is deferred, even though the owner's latest AWS deployment workflow passed.
+- Cognito Essentials, CloudWatch and other AWS services may incur costs. Cognito and DynamoDB retention/deletion protection can leave billable resources after stack deletion. Review before cleanup.
