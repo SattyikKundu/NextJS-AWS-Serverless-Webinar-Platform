@@ -286,6 +286,65 @@ Resources:
         Environment: !Ref EnvironmentName
         ManagedBy: AWS-SAM
         Component: OrganizerIdentity
+  # Branch 05 organizer webinar management API.
+  OrganizerWebinarsLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/webinar-platform-${EnvironmentName}-organizer-webinars"
+      RetentionInDays: 7
+
+  OrganizerWebinarsFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: OrganizerWebinarsLogGroup
+    Properties:
+      FunctionName: !Sub "webinar-platform-${EnvironmentName}-organizer-webinars"
+      Description: Cognito-authorized webinar creation, listing and revision-safe updates.
+      CodeUri: ./
+      Handler: functions/organizer-webinars/index.handler
+      Runtime: nodejs24.x
+      Architectures: [x86_64]
+      MemorySize: 256
+      Timeout: 10
+      Role: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/webinar-platform-${EnvironmentName}-organizer-webinars-role"
+      Environment:
+        Variables:
+          ENVIRONMENT_NAME: !Ref EnvironmentName
+          COGNITO_CLIENT_ID: !Ref OrganizerAppClientId
+          WEBINARS_TABLE_NAME: !Ref WebinarsTable
+      Events:
+        ListWebinars:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WebinarApi
+            Path: /organizer/webinars
+            Method: GET
+            Auth:
+              Authorizer: OrganizerCognitoAuthorizer
+              AuthorizationScopes: [webinar-platform-api/organizer]
+        CreateWebinar:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WebinarApi
+            Path: /organizer/webinars
+            Method: POST
+            Auth:
+              Authorizer: OrganizerCognitoAuthorizer
+              AuthorizationScopes: [webinar-platform-api/organizer]
+        UpdateWebinar:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WebinarApi
+            Path: /organizer/webinars/{id}
+            Method: PATCH
+            Auth:
+              Authorizer: OrganizerCognitoAuthorizer
+              AuthorizationScopes: [webinar-platform-api/organizer]
+      Tags:
+        Project: WebinarPlatform
+        Environment: !Ref EnvironmentName
+        ManagedBy: AWS-SAM
+        Component: WebinarManagement
+
   # ==========================================================
   # WEBINARS TABLE
   # ==========================================================

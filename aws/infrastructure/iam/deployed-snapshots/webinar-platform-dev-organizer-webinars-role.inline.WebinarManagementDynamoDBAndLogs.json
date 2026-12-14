@@ -1,0 +1,25 @@
+﻿{
+    "Version":  "2012-10-17",
+    "Statement":  [
+                      {
+                          "Sid":  "WebinarDataOnly",
+                          "Effect":  "Allow",
+                          "Action":  [
+                                         "dynamodb:GetItem",
+                                         "dynamodb:PutItem",
+                                         "dynamodb:UpdateItem",
+                                         "dynamodb:Scan"
+                                     ],
+                          "Resource":  "arn:aws:dynamodb:us-east-1:612120247054:table/webinar-platform-dev-webinars"
+                      },
+                      {
+                          "Sid":  "WebinarFunctionLogs",
+                          "Effect":  "Allow",
+                          "Action":  [
+                                         "logs:CreateLogStream",
+                                         "logs:PutLogEvents"
+                                     ],
+                          "Resource":  "arn:aws:logs:us-east-1:612120247054:log-group:/aws/lambda/webinar-platform-dev-organizer-webinars:*"
+                      }
+                  ]
+}

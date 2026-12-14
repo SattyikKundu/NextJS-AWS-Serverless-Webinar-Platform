@@ -10,8 +10,9 @@ async function OrganizerDashboardContent() {
   await connection();
   const user = await organizerSession();
   if (!user) {
-    // Refresh an existing session or start a new login without exposing organizer details.
-    redirect((await hasRefreshCookie()) ? '/auth/refresh' : '/auth/login');
+    // Refresh only when a refresh cookie exists.
+    // Otherwise show an explicit authentication error instead of restarting login.
+    redirect((await hasRefreshCookie()) ? '/auth/refresh' : '/auth/error?reason=session_missing');
   }
 
   return (

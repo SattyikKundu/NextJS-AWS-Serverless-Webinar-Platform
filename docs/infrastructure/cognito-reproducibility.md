@@ -1,6 +1,6 @@
 # Cognito organizer authentication — setup and reproducibility
 
-**Scope:** Branch 04 development authentication and API authorization. This document distinguishes the repository owner's existing development account from a fresh AWS account. It does **not** promise a one-command bootstrap or production-ready hosted authentication.
+**Scope:** feature/cognito-auth development authentication and API authorization. This document distinguishes the repository owner's existing development account from a fresh AWS account. It does **not** promise a one-command bootstrap or production-ready hosted authentication.
 
 ## 1. Choose your deployment path
 

@@ -1,0 +1,24 @@
+﻿{
+    "Version":  "2012-10-17",
+    "Statement":  [
+                      {
+                          "Sid":  "ReadSAMDeploymentArtifacts",
+                          "Effect":  "Allow",
+                          "Action":  [
+                                         "s3:GetObject"
+                                     ],
+                          "Resource":  "arn:aws:s3:::aws-sam-cli-managed-default-samclisourcebucket-uachtoskrrn9/*"
+                      },
+                      {
+                          "Sid":  "ManageOrganizerWebinarsLogGroup",
+                          "Effect":  "Allow",
+                          "Action":  [
+                                         "logs:CreateLogGroup",
+                                         "logs:DeleteLogGroup",
+                                         "logs:DescribeLogGroups",
+                                         "logs:PutRetentionPolicy"
+                                     ],
+                          "Resource":  "*"
+                      }
+                  ]
+}
