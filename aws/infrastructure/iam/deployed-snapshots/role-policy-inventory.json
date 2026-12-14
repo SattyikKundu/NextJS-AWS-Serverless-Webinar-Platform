@@ -1,0 +1,50 @@
+﻿[
+    {
+        "Role":  "webinar-platform-dev-cloudformation-role",
+        "Type":  "Inline",
+        "Policy":  "ManageOrganizerWebinarsLambda",
+        "ARN":  ""
+    },
+    {
+        "Role":  "webinar-platform-dev-cloudformation-role",
+        "Type":  "Inline",
+        "Policy":  "PassOrganizerWebinarsLambdaRole",
+        "ARN":  ""
+    },
+    {
+        "Role":  "webinar-platform-dev-cloudformation-role",
+        "Type":  "Inline",
+        "Policy":  "WebinarSAMArtifactsAndLogGroupManagement",
+        "ARN":  ""
+    },
+    {
+        "Role":  "webinar-platform-dev-cloudformation-role",
+        "Type":  "Managed",
+        "Policy":  "WebinarPlatformDevCloudFormationExecutionPolicy",
+        "ARN":  "arn:aws:iam::612120247054:policy/WebinarPlatformDevCloudFormationExecutionPolicy"
+    },
+    {
+        "Role":  "webinar-platform-dev-github-deployment-role",
+        "Type":  "Managed",
+        "Policy":  "WebinarPlatformDevGitHubDeploymentPolicy",
+        "ARN":  "arn:aws:iam::612120247054:policy/WebinarPlatformDevGitHubDeploymentPolicy"
+    },
+    {
+        "Role":  "webinar-platform-dev-health-role",
+        "Type":  "Managed",
+        "Policy":  "WebinarPlatformDevHealthExecutionPolicy",
+        "ARN":  "arn:aws:iam::612120247054:policy/WebinarPlatformDevHealthExecutionPolicy"
+    },
+    {
+        "Role":  "webinar-platform-dev-organizer-identity-role",
+        "Type":  "Managed",
+        "Policy":  "WebinarPlatformDevOrganizerIdentityExecutionPolicy",
+        "ARN":  "arn:aws:iam::612120247054:policy/WebinarPlatformDevOrganizerIdentityExecutionPolicy"
+    },
+    {
+        "Role":  "webinar-platform-dev-organizer-webinars-role",
+        "Type":  "Inline",
+        "Policy":  "WebinarManagementDynamoDBAndLogs",
+        "ARN":  ""
+    }
+]

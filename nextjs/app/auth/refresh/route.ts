@@ -12,7 +12,7 @@ export async function GET(request: NextRequest) {
   const cfg = authConfig();
   const refreshToken = request.cookies.get(refreshCookieName)?.value;
   const relogin = () => {
-    const response = NextResponse.redirect(new URL('/auth/login', cfg.origin), { status: 303 });
+  const response = NextResponse.redirect(new URL('/auth/error?reason=session_expired', cfg.origin), { status: 303 });
     response.cookies.delete(accessCookieName);
     response.cookies.delete(refreshCookieName);
     return response;

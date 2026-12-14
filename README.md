@@ -233,7 +233,7 @@ The health function provides a lightweight public liveness endpoint and intentio
 | CloudWatch Logs | /aws/lambda/webinar-platform-dev-health | Health function execution logs |
 | CloudWatch Logs | /aws/lambda/webinar-platform-dev-organizer-identity | Organizer identity execution logs |
 
-The original infrastructure foundation contained ten CloudFormation-managed resources. Branch 04 subsequently added the protected organizer identity Lambda, its log group, and API Gateway authorization. The ten-resource figure describes the historical baseline.
+The original infrastructure foundation contained ten CloudFormation-managed resources. feature/cognito-auth subsequently added the protected organizer identity Lambda, its log group, and API Gateway authorization. The ten-resource figure describes the historical baseline.
 
 Separate bootstrap resources provide deployment artifact storage, developer authorization, infrastructure execution authorization, and Lambda runtime authorization.
 
@@ -294,13 +294,13 @@ The actual deployed endpoint can be retrieved from the CloudFormation stack outp
 | [CI/CD Verification Record](docs/infrastructure/cicd-verification.md) | Historical Branch 03 deployment acceptance |
 | [Cognito Reproducibility](docs/infrastructure/cognito-reproducibility.md) | Existing development pool and independent AWS-account setup |
 | [Organizer API Deployment](docs/infrastructure/organizer-api-deployment.md) | IAM/bootstrap steps, environment-specific deployment, and endpoint testing |
-| [Branch 04 Verification](docs/infrastructure/branch04-verification.md) | Development deployment evidence, remaining integration checks, and limitations |
+| [feature/cognito-auth Verification](docs/infrastructure/cognito-auth-verification.md) | Development deployment evidence, remaining integration checks, and limitations |
 
 The IAM templates contain account-specific placeholders that must be replaced before submission to AWS IAM.
 
 ## Current Implementation Status
 
-**Phase: Cognito organizer authentication and protected AWS identity API foundation (Branch 04)**
+**Phase: Cognito organizer authentication and protected AWS identity API foundation (feature/cognito-auth)**
 
 ### Completed
 
@@ -369,7 +369,7 @@ The IAM templates contain account-specific placeholders that must be replaced be
 
 These results describe the implemented infrastructure foundation and do not constitute acceptance of the complete webinar application.
 
-**Branch 04 update:** The historical 14-test and ten-resource results above are from the original AWS foundation. Branch 04 passed 22 backend tests, SAM validation, a local Next.js production build, and local Cognito login/MFA/dashboard/logout checks; development deployment workflow [48777794810](https://github.com/SattyikKundu/NextJS-AWS-Serverless-Webinar-Platform/actions/runs/48777794810) succeeded. Authenticated/unauthenticated browser tests against the new deployed identity endpoint remain pending. See [Branch 04 Verification](docs/infrastructure/branch04-verification.md).
+**feature/cognito-auth update:** The historical 14-test and ten-resource results above are from the original AWS foundation. feature/cognito-auth passed 22 backend tests, SAM validation, a local Next.js production build, and local Cognito login/MFA/dashboard/logout checks; development deployment workflow [48777794810](https://github.com/SattyikKundu/NextJS-AWS-Serverless-Webinar-Platform/actions/runs/48777794810) succeeded. Authenticated/unauthenticated browser tests against the new deployed identity endpoint remain pending. See [feature/cognito-auth Verification](docs/infrastructure/cognito-auth-verification.md).
 
 ### Upcoming Implementation
 

@@ -1,4 +1,4 @@
-# Organizer identity API — deployment and verification (Branch 04)
+# Organizer identity API â€” deployment and verification (feature/cognito-auth)
 
 **Implemented in development:** `GET /organizer/me` on the existing AWS SAM REST API. API Gateway uses a Cognito authorizer requiring the `webinar-platform-api/organizer` scope. The Lambda additionally checks token type, app-client ID, `organizers` group membership and subject. `GET /health` remains public. No DynamoDB access is required by this identity-only Lambda.
 
@@ -13,7 +13,7 @@ This path describes the repository owner's already-provisioned resources:
 - Existing Cognito user pool: `us-east-1_CICBlgTYu`; app client: `5c59c64pfcinr3vmltmntje8i2`.
 - Existing GitHub workflow: `.github/workflows/deploy-aws-dev.yml`, manual dispatch from protected `main` only.
 
-**Do not deploy** `aws/infrastructure/cognito-standalone.yaml` into this environment. It is **not** the management template for the existing, manually created Cognito pool. Do not recreate the existing IAM roles or rerun the one-time SAM patch script: `aws/template.yaml` already includes the Branch 04 changes.
+**Do not deploy** `aws/infrastructure/cognito-standalone.yaml` into this environment. It is **not** the management template for the existing, manually created Cognito pool. Do not recreate the existing IAM roles or rerun the one-time SAM patch script: `aws/template.yaml` already includes the feature/cognito-auth changes.
 
 Following the merged PR #2, workflow run [48777794810](https://github.com/SattyikKundu/NextJS-AWS-Serverless-Webinar-Platform/actions/runs/48777794810) completed successfully at commit `67367f4` on December 11, 2026. This confirms that the workflow completed, but **does not replace the authorization checks in Step D**.
 
@@ -102,6 +102,11 @@ Then set the actual `NEXT_PUBLIC_API_BASE_URL` value in **ignored** `nextjs/.env
 | AWS `/health` | HTTP **200** and healthy JSON | Confirms the public route remains accessible. |
 
 **Privacy:** Never paste access tokens, cookies, OAuth codes, MFA secrets, or authorization headers into GitHub or reports. Use only status codes and sanitized responses in verification evidence. Do not disable API Gateway authorization to make a test pass.
+
+
+## Organizer webinar management API
+
+For `GET /organizer/webinars`, `POST /organizer/webinars`, and `PATCH /organizer/webinars/{id}`, see [Webinar management API â€” IAM and deployment reproducibility](webinar-management-api-iam-reproducibility.md). That guide records the organizer-webinars Lambda execution role, the scoped CloudFormation permissions, the verified SAM artifact bucket and deployment role, and the successful live revision-conflict checks. The identity-only `/organizer/me` instructions in this document remain applicable.
 
 ## Repository file inventory and scope
 
