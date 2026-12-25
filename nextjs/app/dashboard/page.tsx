@@ -1,37 +1,35 @@
-// Render a static loading shell while user-specific cookies are checked on request.
+// Keep the established request-time Cognito session gate and streaming shell.
 import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import { connection } from 'next/server';
 import { organizerSession, hasRefreshCookie } from '@/lib/auth/session';
+import WebinarDashboard from '@/features/webinars/WebinarDashboard';
 
-// This component reads the request's verified Cognito session and must not be prerendered.
 async function OrganizerDashboardContent() {
-  // Authentication and token expiry must be evaluated for each request.
   await connection();
   const user = await organizerSession();
   if (!user) {
-    // Refresh only when a refresh cookie exists.
-    // Otherwise show an explicit authentication error instead of restarting login.
     redirect((await hasRefreshCookie()) ? '/auth/refresh' : '/auth/error?reason=session_missing');
   }
-
   return (
-    <main className="mx-auto max-w-3xl p-10">
-      <h1 className="text-3xl font-semibold">Organizer dashboard</h1>
-      <p className="mt-3">Signed in with a verified Cognito organizer session.</p>
-      <p className="mt-2 text-sm">Organizer: {user.username}</p>
-      <p className="mt-6">Webinar management features will be added in later branches.</p>
-      <form action="/auth/logout" method="post" className="mt-8">
-        <button type="submit" className="rounded bg-zinc-900 px-5 py-3 text-white">Sign out</button>
-      </form>
+    <main className="mx-auto max-w-5xl px-5 py-10">
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-semibold">Organizer dashboard</h1>
+          <p className="mt-2 text-sm text-zinc-500">Signed in as {user.username}</p>
+        </div>
+        <form action="/auth/logout" method="post">
+          <button type="submit" className="rounded-md border px-4 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-800">Sign out</button>
+        </form>
+      </div>
+      <WebinarDashboard />
     </main>
   );
 }
 
-// Cache Components can prerender this public shell while streaming protected content per request.
 export default function OrganizerDashboard() {
   return (
-    <Suspense fallback={<main className="mx-auto max-w-3xl p-10"><p>Checking organizer session…</p></main>}>
+    <Suspense fallback={<main className="mx-auto max-w-5xl p-10">Checking organizer session…</main>}>
       <OrganizerDashboardContent />
     </Suspense>
   );
