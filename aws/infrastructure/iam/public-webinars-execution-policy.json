@@ -1,0 +1,7 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    { "Sid": "ReadWebinarsOnly", "Effect": "Allow", "Action": ["dynamodb:GetItem", "dynamodb:Scan"], "Resource": "REPLACE_WITH_WEBINARS_TABLE_ARN" },
+    { "Sid": "WriteOwnLambdaLogs", "Effect": "Allow", "Action": ["logs:CreateLogStream", "logs:PutLogEvents"], "Resource": "REPLACE_WITH_PUBLIC_WEBINARS_LOG_GROUP_ARN:*" }
+  ]
+}
