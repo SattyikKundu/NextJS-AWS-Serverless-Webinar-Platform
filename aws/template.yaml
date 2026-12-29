@@ -1,4 +1,3 @@
-
 # Specify supported AWS CloudFormation template format.
 AWSTemplateFormatVersion: "2010-09-09"
 
@@ -344,6 +343,48 @@ Resources:
         Environment: !Ref EnvironmentName
         ManagedBy: AWS-SAM
         Component: WebinarManagement
+
+  # Branch 07: public catalog Lambda, isolated from organizer authorization.
+  PublicWebinarsLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/webinar-platform-${EnvironmentName}-public-webinars"
+      RetentionInDays: 7
+
+  PublicWebinarsFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: PublicWebinarsLogGroup
+    Properties:
+      FunctionName: !Sub "webinar-platform-${EnvironmentName}-public-webinars"
+      Description: Read-only public projection of upcoming published webinars.
+      CodeUri: ./
+      Handler: functions/public-webinars/index.handler
+      Runtime: nodejs24.x
+      Architectures: [x86_64]
+      MemorySize: 256
+      Timeout: 10
+      Role: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/webinar-platform-${EnvironmentName}-public-webinars-role"
+      Environment:
+        Variables:
+          WEBINARS_TABLE_NAME: !Ref WebinarsTable
+      Events:
+        ListPublicWebinars:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WebinarApi
+            Path: /public/webinars
+            Method: GET
+        GetPublicWebinar:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WebinarApi
+            Path: /public/webinars/{id}
+            Method: GET
+      Tags:
+        Project: WebinarPlatform
+        Environment: !Ref EnvironmentName
+        ManagedBy: AWS-SAM
+        Component: PublicWebinarCatalog
 
   # ==========================================================
   # WEBINARS TABLE
