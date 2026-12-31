@@ -75,6 +75,7 @@ jobs:
       ARTIFACT_PREFIX: ${{ vars.AWS_DEV_ARTIFACT_PREFIX }}
       EXECUTION_ROLE: ${{ vars.AWS_DEV_CLOUDFORMATION_ROLE_ARN }}
       DEPLOYMENT_ROLE: ${{ vars.AWS_DEV_DEPLOYMENT_ROLE_ARN }}
+      REGISTRATION_DIGEST_SECRET_ARN: ${{ vars.AWS_DEV_REGISTRATION_DIGEST_SECRET_ARN }}
       SAM_CLI_TELEMETRY: '0'
       AWS_PAGER: ''
     steps:
@@ -92,6 +93,7 @@ jobs:
           [[ "$AWS_REGION" == us-east-1 && "$STACK_NAME" == webinar-platform-dev ]]
           [[ "$ARTIFACT_BUCKET" == "webinar-platform-dev-artifacts-$EXPECTED_ACCOUNT" ]]
           [[ "$ARTIFACT_PREFIX" == webinar-platform/dev ]]
+          [[ "$REGISTRATION_DIGEST_SECRET_ARN" == "arn:aws:secretsmanager:$AWS_REGION:$EXPECTED_ACCOUNT:secret:webinar-platform/dev/registration-digest-key-"* ]]
           [[ "$EXECUTION_ROLE" == "arn:aws:iam::$EXPECTED_ACCOUNT:role/webinar-platform-dev-cloudformation-role" ]]
           # Confirm that GitHub will assume the intended development role.
           if [[ "$DEPLOYMENT_ROLE" != "arn:aws:iam::$EXPECTED_ACCOUNT:role/webinar-platform-dev-github-deployment-role" ]]; then
@@ -112,7 +114,7 @@ jobs:
           sam deploy --template-file .aws-sam/build/template.yaml \
             --stack-name "$STACK_NAME" --s3-bucket "$ARTIFACT_BUCKET" \
             --s3-prefix "$ARTIFACT_PREFIX" --role-arn "$EXECUTION_ROLE" \
-            --parameter-overrides EnvironmentName=dev --region "$AWS_REGION" \
+            --parameter-overrides EnvironmentName=dev RegistrationDigestSecretArn="$REGISTRATION_DIGEST_SECRET_ARN" --region "$AWS_REGION" \
             --no-confirm-changeset --no-fail-on-empty-changeset
       - name: Verify stack and public health endpoint
         run: |

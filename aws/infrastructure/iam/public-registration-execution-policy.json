@@ -1,0 +1,39 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ReserveWebinarSeat",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:UpdateItem"
+      ],
+      "Resource": "arn:aws:dynamodb:us-east-1:<AWS_ACCOUNT_ID>:table/webinar-platform-dev-webinars"
+    },
+    {
+      "Sid": "WriteAndReadRegistrations",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:PutItem",
+        "dynamodb:GetItem"
+      ],
+      "Resource": "arn:aws:dynamodb:us-east-1:<AWS_ACCOUNT_ID>:table/webinar-platform-dev-registrations"
+    },
+    {
+      "Sid": "ReadRegistrationDigestKey",
+      "Effect": "Allow",
+      "Action": [
+        "secretsmanager:GetSecretValue"
+      ],
+      "Resource": "<REGISTRATION_DIGEST_SECRET_ARN>"
+    },
+    {
+      "Sid": "WriteRegistrationLogs",
+      "Effect": "Allow",
+      "Action": [
+        "logs:CreateLogStream",
+        "logs:PutLogEvents"
+      ],
+      "Resource": "arn:aws:logs:us-east-1:<AWS_ACCOUNT_ID>:log-group:/aws/lambda/webinar-platform-dev-public-registration:*"
+    }
+  ]
+}

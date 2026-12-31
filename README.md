@@ -8,26 +8,26 @@ The platform provides a public-facing WordPress website for webinar discovery an
 
 The project is being developed incrementally, with infrastructure, application functionality, security, automated verification, and deployment workflows introduced through controlled implementation stages.
 
-The development AWS infrastructure foundation has been deployed successfully using AWS SAM and CloudFormation. Application-specific webinar workflows will be introduced in subsequent implementation stages.
+The development AWS stack now includes Cognito-protected organizer webinar management, a public webinar catalog, and a transactional public registration API. The WordPress registration interface, notification workflows, and production hardening remain future work.
 
 ## Technology Stack
 
 | Layer | Technology | Responsibility | Implementation status |
 |---|---|---|---|
-| Public website | WordPress, Elementor | Webinar catalog and public registration interface | Plugin scaffolding established |
-| Organizer application | Next.js, React, TypeScript, Tailwind CSS | Authenticated webinar management interface | Cognito-protected development dashboard implemented |
+| Public website | WordPress, Elementor | Webinar catalog and public registration interface | Public catalog integration implemented; registration form not yet implemented |
+| Organizer application | Next.js, React, TypeScript, Tailwind CSS | Authenticated webinar management interface | Cognito-protected organizer webinar management implemented |
 | Frontend hosting | Vercel | Next.js application hosting | Initial deployment established |
 | WordPress hosting | AccuWeb Hosting | Public website hosting | Planned integration |
-| Backend | AWS Lambda, API Gateway | Application APIs and server-side processing | Public health and Cognito-protected organizer identity API deployed in dev |
-| Data storage | Amazon DynamoDB | Webinar, registration, notification, and audit records | Initial tables deployed |
+| Backend | AWS Lambda, API Gateway | Application APIs and server-side processing | Health, organizer identity/management, public catalog, and registration APIs deployed in dev |
+| Data storage | Amazon DynamoDB | Webinar, registration, notification, and audit records | Four tables deployed; webinar and registration writes implemented |
 | Authentication | Amazon Cognito | Organizer authentication | Local login, PKCE, MFA, JWT/group verification, refresh and logout implemented |
 | Event processing | Amazon EventBridge | Application event distribution | Planned |
 | Background processing | Amazon SQS | Asynchronous processing and failure handling | Planned |
 | Scheduling | Amazon EventBridge Scheduler | Scheduled webinar reminders | Planned |
 | Email | Amazon SES | Registration confirmations and notifications | Planned |
 | File storage | Amazon S3 | Deployment artifacts and protected application exports | Deployment artifact storage established |
-| Security | AWS IAM, AWS STS | Infrastructure and runtime authorization | Initial configuration established |
-| Observability | Amazon CloudWatch | Operational logging and monitoring | Initial logging established |
+| Security | AWS IAM, AWS STS | Infrastructure and runtime authorization | Deployment and runtime IAM roles configured; registration runtime role managed by SAM |
+| Observability | Amazon CloudWatch | Operational logging and monitoring | Dedicated Lambda log groups with seven-day retention |
 | Cost management | AWS Budgets | AWS cost monitoring and notifications | Initial budget configured |
 | Infrastructure | AWS SAM, CloudFormation | Infrastructure as code | Development foundation deployed |
 | Automation | GitHub Actions | Continuous integration and deployment workflows | Development CI/CD established |
@@ -48,35 +48,9 @@ samples/       Sample API payloads and demonstration data
 
 ### AWS Backend Structure
 
-```text
-aws/
-├── events/
-├── functions/
-│   ├── health/
-│   │   ├── index.mjs
-│   │   └── index.test.mjs
-│   └── organizer-identity/
-│       ├── index.mjs
-│       └── index.test.mjs
-├── infrastructure/
-│   └── iam/
-├── shared/
-│   ├── clients/
-│   │   └── dynamodb.mjs
-│   └── repositories/
-│       └── webinar-repository.mjs
-├── tests/
-│   └── webinar-repository.test.mjs
-├── package.json
-├── package-lock.json
-└── template.yaml
-```
+The `aws/functions/` directory contains health, organizer-identity, organizer-webinars, public-webinars, and public-registration handlers. Shared domain and repository modules are in `aws/shared/`; automated backend tests are in `aws/tests/`. The authoritative SAM stack definition is `aws/template.yaml`.
 
-The AWS SAM template defines the application infrastructure.
-
-The shared backend modules provide reusable AWS SDK client configuration and initial repository-level data access.
-
-The IAM directory contains sanitized policy and trust relationship templates for manually provisioned bootstrap resources.
+`aws/infrastructure/iam/` contains reusable bootstrap role/policy templates and historical deployed snapshots. The public registration **runtime role is created by SAM**; the matching JSON files in that directory are references, not additional roles to create manually. See [Registration IAM and deployment reproducibility](docs/infrastructure/public-registration-reproducibility.md).
 
 ## Local Development
 
@@ -132,7 +106,7 @@ npm --prefix nextjs run build
 npm --prefix aws test
 ```
 
-The initial backend test suite covers:
+Backend tests cover the foundation, organizer webinar operations, public catalog, registration request handling, duplicate detection, and transactional seat accounting. The original foundation suite covered:
 
 - Health endpoint response behavior.
 - HTTP response headers.
@@ -154,7 +128,7 @@ sam validate `
     --profile webinar-dev
 ```
 
-The complete AWS bootstrap, build, deployment, and verification procedures are documented in the AWS Deployment Guide.
+The original AWS bootstrap and deployment procedures are documented in the AWS Deployment Guide. For Branch 08 prerequisites and the updated deployment parameter, see the [registration reproducibility guide](docs/infrastructure/public-registration-reproducibility.md).
 
 ## Environment Configuration
 
@@ -217,7 +191,7 @@ flowchart TD
     Client["Public HTTPS Client"] --> API
 ```
 
-The health function provides a lightweight public liveness endpoint and intentionally does not access the application databases.
+The diagram above records the initial infrastructure foundation. The current stack additionally contains organizer and public webinar APIs, the registration Lambda, and associated runtime roles and logs. The health function remains a lightweight public liveness endpoint without database access.
 
 ### Deployed Application Resources
 
@@ -226,12 +200,16 @@ The health function provides a lightweight public liveness endpoint and intentio
 | API Gateway | webinar-platform-dev-api | Regional REST API |
 | Lambda | webinar-platform-dev-health | Public health endpoint |
 | Lambda | webinar-platform-dev-organizer-identity | Cognito-protected organizer identity endpoint |
+| Lambda | webinar-platform-dev-organizer-webinars | Organizer webinar management |
+| Lambda | webinar-platform-dev-public-webinars | Public webinar catalog |
+| Lambda | webinar-platform-dev-public-registration | Public attendee registration and seat reservation |
 | DynamoDB | webinar-platform-dev-webinars | Webinar records |
 | DynamoDB | webinar-platform-dev-registrations | Attendee registration records |
 | DynamoDB | webinar-platform-dev-notification-jobs | Notification processing state |
 | DynamoDB | webinar-platform-dev-audit-events | Application audit events |
 | CloudWatch Logs | /aws/lambda/webinar-platform-dev-health | Health function execution logs |
 | CloudWatch Logs | /aws/lambda/webinar-platform-dev-organizer-identity | Organizer identity execution logs |
+| CloudWatch Logs | /aws/lambda/webinar-platform-dev-public-registration | Public registration execution logs |
 
 The original infrastructure foundation contained ten CloudFormation-managed resources. feature/cognito-auth subsequently added the protected organizer identity Lambda, its log group, and API Gateway authorization. The ten-resource figure describes the historical baseline.
 
@@ -290,6 +268,7 @@ The actual deployed endpoint can be retrieved from the CloudFormation stack outp
 | [AWS Development Deployment Guide](docs/infrastructure/aws-deployment-guide.md) | Bootstrap configuration, SAM deployment, verification, and troubleshooting procedures |
 | [AWS Foundation Verification Record](docs/infrastructure/aws-foundation-verification.md) | Recorded test results, deployment evidence, configuration verification, and temporary resource cleanup |
 | [IAM Policy Templates](aws/infrastructure/iam/) | Sanitized permission policies and service trust relationships |
+| [Public Registration Reproducibility](docs/infrastructure/public-registration-reproducibility.md) | Branch 08 roles, secret, deployment policy, workflow, and verification |
 | [CI/CD and Deployment Environments](docs/infrastructure/cicd-deployment-guide.md) | Continuous integration, deployment automation, environment configuration, and recovery procedures |
 | [CI/CD Verification Record](docs/infrastructure/cicd-verification.md) | Historical Branch 03 deployment acceptance |
 | [Cognito Reproducibility](docs/infrastructure/cognito-reproducibility.md) | Existing development pool and independent AWS-account setup |
@@ -300,7 +279,7 @@ The IAM templates contain account-specific placeholders that must be replaced be
 
 ## Current Implementation Status
 
-**Phase: Cognito organizer authentication and protected AWS identity API foundation (feature/cognito-auth)**
+**Phase: Branch 08 — public registration API deployed and live-verified in development**
 
 ### Completed
 
@@ -338,6 +317,10 @@ The IAM templates contain account-specific placeholders that must be replaced be
 - Cognito-authorized organizer identity Lambda and API Gateway route.
 - Version-controlled Cognito CloudFormation and scoped IAM templates for reproduction.
 - Successful AWS development deployment workflow run 48777794810 on merged main commit 67367f4.
+- Authenticated organizer webinar creation, editing, and publishing.
+- Public webinar catalog integrated with WordPress.
+- Public registration Lambda, Secrets Manager-backed HMAC identity digest, transactional DynamoDB writes, duplicate protection, and atomic seat accounting.
+- Branch 08 live test: first and duplicate registration both returned HTTP 202; available seats changed from 5 to 4.
 
 ### Recorded Verification Results
 
@@ -371,13 +354,21 @@ These results describe the implemented infrastructure foundation and do not cons
 
 **feature/cognito-auth update:** The historical 14-test and ten-resource results above are from the original AWS foundation. feature/cognito-auth passed 22 backend tests, SAM validation, a local Next.js production build, and local Cognito login/MFA/dashboard/logout checks; development deployment workflow [48777794810](https://github.com/SattyikKundu/NextJS-AWS-Serverless-Webinar-Platform/actions/runs/48777794810) succeeded. Authenticated/unauthenticated browser tests against the new deployed identity endpoint remain pending. See [feature/cognito-auth Verification](docs/infrastructure/cognito-auth-verification.md).
 
+### Current Public API
+
+- `GET /public/webinars`: published upcoming webinars and remaining seats.
+- `GET /public/webinars/{id}`: one public webinar.
+- `POST /api/registrations`: accepts `{ "webinarId": "...", "name": "...", "email": "..." }` and returns a generic HTTP 202 acceptance message for first and duplicate submissions. Unavailable or full webinars may return HTTP 409.
+
+Registration requires a stable 32+ byte secret in AWS Secrets Manager. Pass its ARN as `RegistrationDigestSecretArn` during SAM deployment. See the [registration reproducibility guide](docs/infrastructure/public-registration-reproducibility.md) for prerequisites, IAM roles, and the GitHub deployment workflow.
+
+**Branch 08 verification:** 49 backend tests passed, SAM build and validation passed, CloudFormation reached `UPDATE_COMPLETE`, and a live first/duplicate registration test consumed exactly one seat. Earlier test counts and CloudFormation resource counts below are historical baselines, not current totals.
+
 ### Upcoming Implementation
 
 - Hosted production organizer authentication and authorization (local development authentication is implemented).
-- Webinar creation and management workflows.
-- Public webinar catalog and registration APIs.
-- WordPress and Elementor application integration.
-- Registration cancellation and capacity enforcement.
+- Public WordPress/Elementor registration form and end-to-end attendee experience.
+- Registration cancellation and capacity release.
 - Event-driven notification processing.
 - Scheduled reminders and email delivery.
 - Meeting provider integration.
