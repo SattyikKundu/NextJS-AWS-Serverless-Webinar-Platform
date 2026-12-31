@@ -5,7 +5,7 @@ import { handler, publicWebinar } from '../functions/public-webinars/index.mjs';
 const future = '2099-01-01T12:00:00Z';
 const base = { webinarId: 'abc_123', title: 'Demo', description: 'Public event', startsAtUtc: future,
   timezone: 'America/New_York', status: 'published', capacity: 20, organizerSub: 'SECRET',
-  reminderOffsetsMinutes: [60], activeRegistrationCount: 4 };
+  reminderOffsetsMinutes: [60], activeSeats: 4 };
 
 test('only public fields are returned', () => {
   const result = publicWebinar(base, Date.parse('2026-01-01T00:00:00Z'));

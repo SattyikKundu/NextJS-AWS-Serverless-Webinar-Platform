@@ -14,8 +14,8 @@ export function publicWebinar(record, now = Date.now()) {
       !Number.isFinite(Date.parse(record.startsAtUtc)) || Date.parse(record.startsAtUtc) <= now) return null;
   if (typeof record.webinarId !== 'string' || typeof record.title !== 'string') return null;
   const capacity = Number.isSafeInteger(record.capacity) ? record.capacity : null;
-  const registered = Number.isSafeInteger(record.activeRegistrationCount) ? record.activeRegistrationCount :
-    (Number.isSafeInteger(record.activeSeatCount) ? record.activeSeatCount : null);
+  // Registration transactions update activeSeats; use that authoritative counter.
+  const registered = Number.isSafeInteger(record.activeSeats) ? record.activeSeats : null;
   return {
     id: record.webinarId,
     title: record.title,
