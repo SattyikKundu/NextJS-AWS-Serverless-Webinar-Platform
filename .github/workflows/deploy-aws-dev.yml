@@ -115,6 +115,7 @@ jobs:
             --stack-name "$STACK_NAME" --s3-bucket "$ARTIFACT_BUCKET" \
             --s3-prefix "$ARTIFACT_PREFIX" --role-arn "$EXECUTION_ROLE" \
             --parameter-overrides EnvironmentName=dev RegistrationDigestSecretArn="$REGISTRATION_DIGEST_SECRET_ARN" --region "$AWS_REGION" \
+            --capabilities CAPABILITY_NAMED_IAM \
             --no-confirm-changeset --no-fail-on-empty-changeset
       - name: Verify stack and public health endpoint
         run: |
