@@ -30,6 +30,11 @@ Parameters:
     # Explain purpose of deployment parameter.
     Description: Deployment environment name.
 
+  # The secret ARN is not secret; the secret value never enters CloudFormation.
+  RegistrationDigestSecretArn:
+    Type: String
+    Description: ARN of an existing Secrets Manager secret containing a 32+ byte HMAC key.
+
   # Existing development defaults; override BOTH identifiers in other AWS accounts.
   OrganizerUserPoolId:
     Type: String
@@ -385,6 +390,75 @@ Resources:
         Environment: !Ref EnvironmentName
         ManagedBy: AWS-SAM
         Component: PublicWebinarCatalog
+
+  # Branch 08: public attendee registration and transactional seat reservation.
+  PublicRegistrationLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/webinar-platform-${EnvironmentName}-public-registration"
+      RetentionInDays: 7
+
+  # CloudFormation-managed least-privilege execution role for public registrations.
+  PublicRegistrationRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub "webinar-platform-${EnvironmentName}-public-registration-role"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: RegistrationTransactionsSecretAndLogs
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: [dynamodb:UpdateItem]
+                Resource: !GetAtt WebinarsTable.Arn
+              - Effect: Allow
+                Action: [dynamodb:PutItem, dynamodb:GetItem]
+                Resource: !GetAtt RegistrationsTable.Arn
+              - Effect: Allow
+                Action: [secretsmanager:GetSecretValue]
+                Resource: !Ref RegistrationDigestSecretArn
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !Join ["", [!GetAtt PublicRegistrationLogGroup.Arn, ":*"]]
+
+  PublicRegistrationFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: PublicRegistrationLogGroup
+    Properties:
+      FunctionName: !Sub "webinar-platform-${EnvironmentName}-public-registration"
+      Description: Atomically register an attendee and reserve webinar capacity.
+      CodeUri: ./
+      Handler: functions/public-registration/index.handler
+      Runtime: nodejs24.x
+      Architectures: [x86_64]
+      MemorySize: 256
+      Timeout: 10
+      Role: !GetAtt PublicRegistrationRole.Arn
+      Environment:
+        Variables:
+          WEBINARS_TABLE_NAME: !Ref WebinarsTable
+          REGISTRATIONS_TABLE_NAME: !Ref RegistrationsTable
+          # Only the ARN is exposed to Lambda; fetch the key at runtime.
+          REGISTRATION_DIGEST_SECRET_ARN: !Ref RegistrationDigestSecretArn
+      Events:
+        RegisterAttendee:
+          Type: Api
+          Properties:
+            RestApiId: !Ref WebinarApi
+            Path: /api/registrations
+            Method: POST
+      Tags:
+        Project: WebinarPlatform
+        Environment: !Ref EnvironmentName
+        ManagedBy: AWS-SAM
+        Component: PublicRegistration
 
   # ==========================================================
   # WEBINARS TABLE
